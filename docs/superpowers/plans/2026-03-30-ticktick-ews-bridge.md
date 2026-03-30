@@ -64,9 +64,9 @@ Implementation libraries fixed for v1:
 
 Core service:
 - Create: `cmd/bridge/main.go`
-- Create: `internal/app/bootstrap.go`
-- Create: `internal/app/config/config.go`
-- Create: `internal/app/config/validate.go`
+- Create: `internal/bootstrap/bootstrap.go`
+- Create: `internal/bootstrap/config/config.go`
+- Create: `internal/bootstrap/config/validate.go`
 
 Domain:
 - Create: `internal/domain/sync/planned_task.go`
@@ -118,9 +118,9 @@ Ops/docs:
 
 **Files:**
 - Create: `cmd/bridge/main.go`
-- Create: `internal/app/bootstrap.go`
-- Create: `internal/app/config/config.go`
-- Create: `internal/app/config/validate.go`
+- Create: `internal/bootstrap/bootstrap.go`
+- Create: `internal/bootstrap/config/config.go`
+- Create: `internal/bootstrap/config/validate.go`
 - Create: `internal/application/ports/inbound/sync_runner.go`
 - Test: `tests/unit/config_validate_test.go`
 - Test: `tests/component/cli_bootstrap_test.go`
@@ -239,7 +239,7 @@ Ops/docs:
 - Modify: `cmd/bridge/main.go`
 - Create: `internal/adapters/observability/logger.go`
 - Create: `internal/adapters/observability/metrics.go`
-- Modify: `internal/app/bootstrap.go`
+- Modify: `internal/bootstrap/bootstrap.go`
 - Test: `tests/integration/ews/upsert_calendar_event_test.go`
 - Test: `tests/component/worker_healthcheck_test.go`
 

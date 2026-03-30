@@ -1,4 +1,4 @@
-package app
+package bootstrap
 
 import (
 	"context"
@@ -7,8 +7,8 @@ import (
 	"log/slog"
 	"strings"
 
-	"github.com/lmboltenkov/ticktick-ews-bridge/internal/app/config"
 	"github.com/lmboltenkov/ticktick-ews-bridge/internal/application/ports/inbound"
+	"github.com/lmboltenkov/ticktick-ews-bridge/internal/bootstrap/config"
 )
 
 type Dependencies struct {

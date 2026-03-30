@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/lmboltenkov/ticktick-ews-bridge/internal/app"
-	"github.com/lmboltenkov/ticktick-ews-bridge/internal/app/config"
+	"github.com/lmboltenkov/ticktick-ews-bridge/internal/bootstrap"
+	"github.com/lmboltenkov/ticktick-ews-bridge/internal/bootstrap/config"
 )
 
 func main() {
@@ -22,7 +22,7 @@ func run(args []string) error {
 		return err
 	}
 
-	application, err := app.NewApplication(cfg, app.Dependencies{
+	application, err := bootstrap.NewApplication(cfg, bootstrap.Dependencies{
 		Stdout: os.Stdout,
 		Stderr: os.Stderr,
 	})
