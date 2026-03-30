@@ -126,14 +126,14 @@ Ops/docs:
 - Test: `tests/unit/config_validate_test.go`
 - Test: `tests/component/cli_bootstrap_test.go`
 
-- [ ] **Step 1: Write failing unit tests for config validation**
-- [ ] **Step 2: Run unit tests to verify missing required settings fail**
-- [ ] **Step 3: Implement config schema and validation**
-- [ ] **Step 4: Write failing component smoke test for CLI bootstrap and `healthcheck`**
-- [ ] **Step 5: Add CLI commands `sync once`, `worker`, `healthcheck`**
-- [ ] **Step 6: Wire bootstrap and structured logger**
-- [ ] **Step 7: Run unit and component tests**
-- [ ] **Step 8: Commit `feat(bootstrap): add service skeleton and config`**
+- [x] **Step 1: Write failing unit tests for config validation**
+- [x] **Step 2: Run unit tests to verify missing required settings fail**
+- [x] **Step 3: Implement config schema and validation**
+- [x] **Step 4: Write failing component smoke test for CLI bootstrap and `healthcheck`**
+- [x] **Step 5: Add CLI commands `sync once`, `worker`, `healthcheck`**
+- [x] **Step 6: Wire bootstrap and structured logger**
+- [x] **Step 7: Run unit and component tests**
+- [x] **Step 8: Commit `feat(bootstrap): add service skeleton and config`**
 
 **Acceptance:**
 - Service starts with valid config
@@ -152,17 +152,17 @@ Ops/docs:
 - Test: `tests/component/cli_sync_once_test.go`
 - Test: `tests/fixtures/ticktick/planned_tasks.json`
 
-- [ ] **Step 1: Write failing unit tests for TickTick payload to domain mapping and scheduled-task filtering**
-- [ ] **Step 2: Add domain model `PlannedTask` with normalized date-time fields**
-- [ ] **Step 3: Implement TickTick client auth/session flow**
-- [ ] **Step 3a: Build TickTick HTTP client on `net/http` + `golang.org/x/oauth2` against official OpenAPI endpoints**
-- [ ] **Step 4: Implement adapter filtering only scheduled calendar tasks**
-- [ ] **Step 5: Write failing integration test for TickTick adapter against fixture-backed HTTP boundary**
-- [ ] **Step 6: Normalize timezone and map external payloads inside adapter**
-- [ ] **Step 7: Write failing component test for `sync once` dry-run through the CLI**
-- [ ] **Step 8: Expose dry-run output from `sync once`**
-- [ ] **Step 9: Run unit, integration, and component tests**
-- [ ] **Step 10: Commit `feat(ticktick): load planned tasks for sync`**
+- [x] **Step 1: Write failing unit tests for TickTick payload to domain mapping and scheduled-task filtering**
+- [x] **Step 2: Add domain model `PlannedTask` with normalized date-time fields**
+- [x] **Step 3: Implement TickTick client auth/session flow**
+- [x] **Step 3a: Build TickTick HTTP client on `net/http` + `golang.org/x/oauth2` against official OpenAPI endpoints**
+- [x] **Step 4: Implement adapter filtering only scheduled calendar tasks**
+- [x] **Step 5: Write failing integration test for TickTick adapter against fixture-backed HTTP boundary**
+- [x] **Step 6: Normalize timezone and map external payloads inside adapter**
+- [x] **Step 7: Write failing component test for `sync once` dry-run through the CLI**
+- [x] **Step 8: Expose dry-run output from `sync once`**
+- [x] **Step 9: Run unit, integration, and component tests**
+- [x] **Step 10: Commit `feat(ticktick): load planned tasks for sync`**
 
 **Acceptance:**
 - Only scheduled TickTick tasks are returned
