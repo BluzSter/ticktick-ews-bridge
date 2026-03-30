@@ -1,30 +1,31 @@
-package observability
+package runtime
 
 import (
 	"context"
 	"log/slog"
 	"time"
 
+	"github.com/lmboltenkov/ticktick-ews-bridge/internal/adapters/observability"
 	"github.com/lmboltenkov/ticktick-ews-bridge/internal/application/ports/inbound"
 )
 
 type WorkerConfig struct {
 	Interval time.Duration
 	Logger   *slog.Logger
-	Metrics  *Metrics
+	Metrics  *observability.Metrics
 }
 
 type WorkerRunner struct {
 	base     inbound.SyncRunner
 	interval time.Duration
 	logger   *slog.Logger
-	metrics  *Metrics
+	metrics  *observability.Metrics
 }
 
 func NewWorkerRunner(base inbound.SyncRunner, cfg WorkerConfig) *WorkerRunner {
 	metrics := cfg.Metrics
 	if metrics == nil {
-		metrics = NewMetrics()
+		metrics = observability.NewMetrics()
 	}
 
 	return &WorkerRunner{
@@ -62,10 +63,10 @@ func (w *WorkerRunner) runCycle(ctx context.Context) {
 
 	if err != nil {
 		w.metrics.RecordFailure(err)
-		logWorkerCycleFailed(ctx, w.logger, err, duration, w.metrics.Snapshot())
+		observability.LogWorkerCycleFailed(ctx, w.logger, err, duration, w.metrics.Snapshot())
 		return
 	}
 
 	w.metrics.RecordSuccess(result)
-	logWorkerCycleCompleted(ctx, w.logger, result, duration, w.metrics.Snapshot())
+	observability.LogWorkerCycleCompleted(ctx, w.logger, result, duration, w.metrics.Snapshot())
 }

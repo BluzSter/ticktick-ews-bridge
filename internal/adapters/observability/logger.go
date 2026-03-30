@@ -10,7 +10,7 @@ import (
 	"github.com/lmboltenkov/ticktick-ews-bridge/internal/application/ports/inbound"
 )
 
-func logWorkerCycleCompleted(ctx context.Context, logger *slog.Logger, result inbound.SyncOnceResult, duration time.Duration, snapshot Snapshot) {
+func LogWorkerCycleCompleted(ctx context.Context, logger *slog.Logger, result inbound.SyncOnceResult, duration time.Duration, snapshot Snapshot) {
 	if logger == nil {
 		return
 	}
@@ -26,7 +26,7 @@ func logWorkerCycleCompleted(ctx context.Context, logger *slog.Logger, result in
 	)
 }
 
-func logWorkerCycleFailed(ctx context.Context, logger *slog.Logger, err error, duration time.Duration, snapshot Snapshot) {
+func LogWorkerCycleFailed(ctx context.Context, logger *slog.Logger, err error, duration time.Duration, snapshot Snapshot) {
 	if logger == nil {
 		return
 	}

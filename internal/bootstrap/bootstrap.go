@@ -10,6 +10,7 @@ import (
 
 	ewsadapter "github.com/lmboltenkov/ticktick-ews-bridge/internal/adapters/ews"
 	"github.com/lmboltenkov/ticktick-ews-bridge/internal/adapters/observability"
+	runtimeadapter "github.com/lmboltenkov/ticktick-ews-bridge/internal/adapters/runtime"
 	storeadapter "github.com/lmboltenkov/ticktick-ews-bridge/internal/adapters/store"
 	ticktickadapter "github.com/lmboltenkov/ticktick-ews-bridge/internal/adapters/ticktick"
 	"github.com/lmboltenkov/ticktick-ews-bridge/internal/application/ports/inbound"
@@ -134,9 +135,9 @@ func newDefaultRunner(cfg config.Config, logger *slog.Logger) (inbound.SyncRunne
 	)
 
 	if !configHasEWS(cfg) {
-		return observability.NewWorkerRunner(
+		return runtimeadapter.NewWorkerRunner(
 			syncplannedtasks.NewService(reader, nil, nil, nil, nil),
-			observability.WorkerConfig{
+			runtimeadapter.WorkerConfig{
 				Interval: cfg.SyncInterval,
 				Logger:   logger,
 				Metrics:  observability.NewMetrics(),
@@ -180,9 +181,9 @@ func newDefaultRunner(cfg config.Config, logger *slog.Logger) (inbound.SyncRunne
 		},
 	)
 
-	return observability.NewWorkerRunner(
+	return runtimeadapter.NewWorkerRunner(
 		syncplannedtasks.NewService(reader, upserter, canceler, mappingStore, syncLock),
-		observability.WorkerConfig{
+		runtimeadapter.WorkerConfig{
 			Interval: cfg.SyncInterval,
 			Logger:   logger,
 			Metrics:  observability.NewMetrics(),

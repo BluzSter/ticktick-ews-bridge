@@ -33,6 +33,7 @@ internal/application/ports/inbound
 internal/application/ports/outbound/ticktick
 internal/application/ports/outbound/ews
 internal/application/ports/outbound/state
+internal/adapters/runtime
 internal/adapters/ticktick
 internal/adapters/ews
 internal/adapters/store

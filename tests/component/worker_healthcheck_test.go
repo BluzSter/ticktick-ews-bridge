@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/lmboltenkov/ticktick-ews-bridge/internal/adapters/observability"
+	runtimeadapter "github.com/lmboltenkov/ticktick-ews-bridge/internal/adapters/runtime"
 	"github.com/lmboltenkov/ticktick-ews-bridge/internal/application/ports/inbound"
 	"github.com/lmboltenkov/ticktick-ews-bridge/internal/bootstrap"
 	bridgeconfig "github.com/lmboltenkov/ticktick-ews-bridge/internal/bootstrap/config"
@@ -36,7 +37,7 @@ func TestApplicationWorkerRunsPeriodicSyncAndRecordsMetrics(t *testing.T) {
 		cancel: cancel,
 	}
 
-	worker := observability.NewWorkerRunner(runner, observability.WorkerConfig{
+	worker := runtimeadapter.NewWorkerRunner(runner, runtimeadapter.WorkerConfig{
 		Interval: 10 * time.Millisecond,
 		Logger:   logger,
 		Metrics:  metrics,
