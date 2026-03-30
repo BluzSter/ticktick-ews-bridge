@@ -14,6 +14,8 @@ Behavior:
 - removed or unscheduled TickTick task -> delete the mapped EWS event
 - repeated unchanged sync -> skip without duplicates
 
+For shared product and architecture context, see `docs/general/index.md`.
+
 ## Configuration
 
 Required in all modes:
@@ -51,6 +53,7 @@ Worker mode:
 - run `bridge worker`
 - the process executes one sync cycle immediately, then repeats every `BRIDGE_SYNC_INTERVAL`
 - partial failures are logged and the next cycle continues
+- worker uses the same sync semantics as `sync once`
 
 ## Local Start
 
@@ -86,9 +89,20 @@ Run one healthcheck:
 
 ```bash
 docker run --rm \
+  --env-file .env.local \
   -e BRIDGE_SQLITE_PATH=/data/bridge.db \
   ticktick-ews-bridge:local healthcheck
 ```
+
+Expected result:
+- stdout: `ok`
+- exit code `0` only when both TickTick and EWS are configured and reachable
+
+`healthcheck` is strict:
+- it requires `BRIDGE_TICKTICK_ACCESS_TOKEN`
+- it requires `BRIDGE_EWS_BASE_URL`, `BRIDGE_EWS_USERNAME`, `BRIDGE_EWS_PASSWORD`, and `BRIDGE_EWS_MAILBOX`
+- it performs a read-only connectivity check against TickTick and EWS
+- it exits non-zero if config is incomplete or either dependency is unavailable
 
 Run one sync:
 
@@ -112,7 +126,7 @@ docker run -d \
 
 ## systemd Deployment
 
-Use [ticktick-ews-bridge.service](/Users/lmboltenkov/Documents/startup/ticktick-ews-bridge/.worktrees/phase3-production-hardening/deploy/systemd/ticktick-ews-bridge.service) and store env vars in `/etc/ticktick-ews-bridge.env`.
+Use [ticktick-ews-bridge.service](../../deploy/systemd/ticktick-ews-bridge.service) and store env vars in `/etc/ticktick-ews-bridge.env`.
 
 Install:
 
@@ -163,6 +177,7 @@ SQLite lock errors:
 Unexpected duplicate events:
 - check whether the SQLite database was deleted or replaced
 - if the mapping store was lost, manual cleanup in Exchange may be required before rerunning
+- bootstrap dedup against pre-existing Exchange events is still planned work, not current behavior
 
 ## Troubleshooting
 

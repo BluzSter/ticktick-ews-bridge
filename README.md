@@ -1,25 +1,25 @@
 # ticktick-ews-bridge
 
-Local verification flow now covers both:
-- TickTick read-only dry-run
-- end-to-end TickTick to EWS event sync with SQLite state
+`ticktick-ews-bridge` is a one-way bridge from scheduled TickTick tasks to Exchange calendar events over EWS.
 
-## What Works
+The current implementation supports:
 
-- `healthcheck`
-- `sync once` dry-run
-- loading planned tasks from TickTick
-- filtering only scheduled tasks
-- printing normalized task summary to stdout
-- creating EWS calendar events for new scheduled tasks
-- updating the same EWS event when the TickTick task changes
-- deleting the mapped EWS event when the TickTick task disappears from the TickTick schedule
-- preventing overlapping sync cycles with a SQLite-backed sync lock
+- strict `healthcheck` against both TickTick and EWS
+- `sync once` dry-run when only TickTick is configured
+- end-to-end create, update, and delete sync when EWS is configured
+- SQLite-backed task-to-event mappings and sync lock
 - `worker` mode with periodic sync, retries, and structured cycle logs
 
-## Local Run
+## Documentation Map
 
-1. Copy the env template:
+- General project docs: [docs/general/index.md](docs/general/index.md)
+- Operator procedures: [docs/runbook/ticktick-ews-bridge.md](docs/runbook/ticktick-ews-bridge.md)
+- Historical delivery breakdown: [docs/plans/phase-1-task-1-plan.md](docs/plans/phase-1-task-1-plan.md) through [docs/plans/phase-3-task-2-plan.md](docs/plans/phase-3-task-2-plan.md)
+- Planned bootstrap dedup work: [docs/specs/phase-4-task-1-spec.md](docs/specs/phase-4-task-1-spec.md), [docs/specs/phase-4-task-2-spec.md](docs/specs/phase-4-task-2-spec.md)
+
+## Quick Start
+
+1. Copy the env template.
 
 ```bash
 cp .env.example .env.local
@@ -27,40 +27,56 @@ cp .env.example .env.local
 
 2. Edit `.env.local`.
 
-For read-only dry-run, only `BRIDGE_TICKTICK_ACCESS_TOKEN` is required.
+Minimum for meaningful dry-run:
 
-For end-to-end bridge mode, set the full EWS block as well:
+- `BRIDGE_SQLITE_PATH`
+- `BRIDGE_TICKTICK_ACCESS_TOKEN`
+
+Add the full EWS block for bridge mode:
+
 - `BRIDGE_EWS_BASE_URL`
 - `BRIDGE_EWS_USERNAME`
 - `BRIDGE_EWS_PASSWORD`
-- `BRIDGE_EWS_DOMAIN`
 - `BRIDGE_EWS_MAILBOX`
+- `BRIDGE_EWS_DOMAIN` only if Exchange requires `DOMAIN\\username`
 
-3. Run the bridge:
+3. Run one sync cycle.
 
 ```bash
 ./scripts/run-local-sync-once.sh
 ```
 
-Expected result in dry-run mode:
-- first line: `sync completed`
-- next lines: one line per scheduled TickTick task in the format `<task-id> | <title> | start=<time-or-> | due=<time-or-> | <description>`
-- summary line: `summary created=0 updated=0 deleted=0 skipped=0`
+Expected dry-run output:
 
-Expected result in EWS bridge mode:
+- `sync completed`
+- one line per scheduled TickTick task in the format `<task-id> | <title> | start=<time-or-> | due=<time-or-> | <description>`
+- `summary created=0 updated=0 deleted=0 skipped=0`
+
+Expected bridge-mode output:
+
 - the same planned-task lines
-- one line per created, updated, or deleted EWS event
-- summary line such as `summary created=1 updated=0 deleted=0 skipped=0`
+- additional `created`, `updated`, or `deleted` lines for EWS events
+- a summary line such as `summary created=1 updated=0 deleted=0 skipped=0`
 
 ## Direct Commands
 
-Healthcheck:
+`healthcheck`:
 
 ```bash
-BRIDGE_SQLITE_PATH=.data/bridge.db go run ./cmd/bridge healthcheck
+set -a
+source .env.local
+set +a
+go run ./cmd/bridge healthcheck
 ```
 
-Direct `sync once` run:
+Behavior:
+
+- requires `BRIDGE_TICKTICK_ACCESS_TOKEN`
+- requires `BRIDGE_EWS_BASE_URL`, `BRIDGE_EWS_USERNAME`, `BRIDGE_EWS_PASSWORD`, and `BRIDGE_EWS_MAILBOX`
+- performs real read-only connectivity checks against TickTick and EWS
+- prints `ok` on success
+
+`sync once`:
 
 ```bash
 set -a
@@ -69,10 +85,12 @@ set +a
 go run ./cmd/bridge sync once
 ```
 
-When EWS variables are absent, this stays in read-only dry-run mode.
-When EWS variables are present, it performs the create/update/delete sync against Exchange EWS and persists mappings in `BRIDGE_SQLITE_PATH`.
+Behavior:
 
-Worker mode:
+- with TickTick only: reads planned tasks and prints normalized dry-run output
+- with TickTick + EWS: creates, updates, and deletes Exchange events and persists mappings in `BRIDGE_SQLITE_PATH`
+
+`worker`:
 
 ```bash
 set -a
@@ -81,4 +99,10 @@ set +a
 go run ./cmd/bridge worker
 ```
 
-Container and service deployment details are in [docs/runbook/ticktick-ews-bridge.md](/Users/lmboltenkov/Documents/startup/ticktick-ews-bridge/.worktrees/phase3-production-hardening/docs/runbook/ticktick-ews-bridge.md).
+Behavior:
+
+- runs one sync cycle immediately
+- repeats every `BRIDGE_SYNC_INTERVAL`, which defaults to `5m`
+- emits structured logs for completed and failed cycles
+
+Deployment details, recovery steps, and troubleshooting commands are in [docs/runbook/ticktick-ews-bridge.md](docs/runbook/ticktick-ews-bridge.md).
