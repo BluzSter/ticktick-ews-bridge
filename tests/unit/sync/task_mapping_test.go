@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	ticktickadapter "github.com/lmboltenkov/ticktick-ews-bridge/internal/adapters/ticktick"
+	ticktickadapter "github.com/bluzter/ticktick-ews-bridge/internal/adapters/ticktick"
 )
 
 func TestMapProjectDataTasksReturnsOnlyScheduledTasks(t *testing.T) {

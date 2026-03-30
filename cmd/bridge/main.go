@@ -7,8 +7,8 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/lmboltenkov/ticktick-ews-bridge/internal/bootstrap"
-	"github.com/lmboltenkov/ticktick-ews-bridge/internal/bootstrap/config"
+	"github.com/bluzter/ticktick-ews-bridge/internal/bootstrap"
+	"github.com/bluzter/ticktick-ews-bridge/internal/bootstrap/config"
 )
 
 func main() {

@@ -3,7 +3,7 @@ package inbound
 import (
 	"context"
 
-	domainsync "github.com/lmboltenkov/ticktick-ews-bridge/internal/domain/sync"
+	domainsync "github.com/bluzter/ticktick-ews-bridge/internal/domain/sync"
 )
 
 type SyncOnceResult struct {

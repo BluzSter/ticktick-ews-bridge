@@ -7,10 +7,10 @@ import (
 	"log/slog"
 	"testing"
 
-	"github.com/lmboltenkov/ticktick-ews-bridge/internal/adapters/observability"
-	ewsport "github.com/lmboltenkov/ticktick-ews-bridge/internal/application/ports/outbound/ews"
-	ticktickport "github.com/lmboltenkov/ticktick-ews-bridge/internal/application/ports/outbound/ticktick"
-	domainsync "github.com/lmboltenkov/ticktick-ews-bridge/internal/domain/sync"
+	"github.com/bluzter/ticktick-ews-bridge/internal/adapters/observability"
+	ewsport "github.com/bluzter/ticktick-ews-bridge/internal/application/ports/outbound/ews"
+	ticktickport "github.com/bluzter/ticktick-ews-bridge/internal/application/ports/outbound/ticktick"
+	domainsync "github.com/bluzter/ticktick-ews-bridge/internal/domain/sync"
 )
 
 func TestRetryingPlannedTaskLoaderRetriesTransientFailure(t *testing.T) {

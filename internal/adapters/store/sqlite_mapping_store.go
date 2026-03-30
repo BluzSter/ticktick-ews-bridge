@@ -10,7 +10,7 @@ import (
 
 	_ "modernc.org/sqlite"
 
-	domainsync "github.com/lmboltenkov/ticktick-ews-bridge/internal/domain/sync"
+	domainsync "github.com/bluzter/ticktick-ews-bridge/internal/domain/sync"
 )
 
 type SQLiteMappingStore struct {

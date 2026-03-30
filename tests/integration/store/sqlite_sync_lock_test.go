@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	storeadapter "github.com/lmboltenkov/ticktick-ews-bridge/internal/adapters/store"
+	storeadapter "github.com/bluzter/ticktick-ews-bridge/internal/adapters/store"
 )
 
 func TestSQLiteSyncLockPreventsConcurrentAcquisition(t *testing.T) {

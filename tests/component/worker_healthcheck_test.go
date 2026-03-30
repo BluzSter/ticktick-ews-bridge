@@ -9,12 +9,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/lmboltenkov/ticktick-ews-bridge/internal/adapters/observability"
-	runtimeadapter "github.com/lmboltenkov/ticktick-ews-bridge/internal/adapters/runtime"
-	"github.com/lmboltenkov/ticktick-ews-bridge/internal/application/ports/inbound"
-	"github.com/lmboltenkov/ticktick-ews-bridge/internal/bootstrap"
-	bridgeconfig "github.com/lmboltenkov/ticktick-ews-bridge/internal/bootstrap/config"
-	domainsync "github.com/lmboltenkov/ticktick-ews-bridge/internal/domain/sync"
+	"github.com/bluzter/ticktick-ews-bridge/internal/adapters/observability"
+	runtimeadapter "github.com/bluzter/ticktick-ews-bridge/internal/adapters/runtime"
+	"github.com/bluzter/ticktick-ews-bridge/internal/application/ports/inbound"
+	"github.com/bluzter/ticktick-ews-bridge/internal/bootstrap"
+	bridgeconfig "github.com/bluzter/ticktick-ews-bridge/internal/bootstrap/config"
+	domainsync "github.com/bluzter/ticktick-ews-bridge/internal/domain/sync"
 )
 
 func TestApplicationWorkerRunsPeriodicSyncAndRecordsMetrics(t *testing.T) {

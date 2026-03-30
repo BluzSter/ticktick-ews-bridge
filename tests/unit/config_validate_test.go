@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	bridgeconfig "github.com/lmboltenkov/ticktick-ews-bridge/internal/bootstrap/config"
+	bridgeconfig "github.com/bluzter/ticktick-ews-bridge/internal/bootstrap/config"
 )
 
 func TestValidateRejectsMissingSQLitePath(t *testing.T) {

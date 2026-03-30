@@ -1,4 +1,4 @@
-module github.com/lmboltenkov/ticktick-ews-bridge
+module github.com/bluzter/ticktick-ews-bridge
 
 go 1.26.0
 

@@ -4,11 +4,11 @@ import (
 	"context"
 	"time"
 
-	"github.com/lmboltenkov/ticktick-ews-bridge/internal/application/ports/inbound"
-	ewsport "github.com/lmboltenkov/ticktick-ews-bridge/internal/application/ports/outbound/ews"
-	stateport "github.com/lmboltenkov/ticktick-ews-bridge/internal/application/ports/outbound/state"
-	ticktickport "github.com/lmboltenkov/ticktick-ews-bridge/internal/application/ports/outbound/ticktick"
-	domainsync "github.com/lmboltenkov/ticktick-ews-bridge/internal/domain/sync"
+	"github.com/bluzter/ticktick-ews-bridge/internal/application/ports/inbound"
+	ewsport "github.com/bluzter/ticktick-ews-bridge/internal/application/ports/outbound/ews"
+	stateport "github.com/bluzter/ticktick-ews-bridge/internal/application/ports/outbound/state"
+	ticktickport "github.com/bluzter/ticktick-ews-bridge/internal/application/ports/outbound/ticktick"
+	domainsync "github.com/bluzter/ticktick-ews-bridge/internal/domain/sync"
 )
 
 type Service struct {

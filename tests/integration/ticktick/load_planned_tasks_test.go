@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	ticktickadapter "github.com/lmboltenkov/ticktick-ews-bridge/internal/adapters/ticktick"
+	ticktickadapter "github.com/bluzter/ticktick-ews-bridge/internal/adapters/ticktick"
 )
 
 func TestLoadPlannedTasksReadsProjectsAndFiltersScheduledTasks(t *testing.T) {

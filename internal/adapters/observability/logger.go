@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/lmboltenkov/ticktick-ews-bridge/internal/application/ports/inbound"
+	"github.com/bluzter/ticktick-ews-bridge/internal/application/ports/inbound"
 )
 
 func LogWorkerCycleCompleted(ctx context.Context, logger *slog.Logger, result inbound.SyncOnceResult, duration time.Duration, snapshot Snapshot) {

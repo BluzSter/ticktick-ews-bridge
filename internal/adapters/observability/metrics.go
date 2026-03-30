@@ -3,7 +3,7 @@ package observability
 import (
 	"sync"
 
-	"github.com/lmboltenkov/ticktick-ews-bridge/internal/application/ports/inbound"
+	"github.com/bluzter/ticktick-ews-bridge/internal/application/ports/inbound"
 )
 
 type Snapshot struct {

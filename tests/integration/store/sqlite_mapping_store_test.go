@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	storeadapter "github.com/lmboltenkov/ticktick-ews-bridge/internal/adapters/store"
-	domainsync "github.com/lmboltenkov/ticktick-ews-bridge/internal/domain/sync"
+	storeadapter "github.com/bluzter/ticktick-ews-bridge/internal/adapters/store"
+	domainsync "github.com/bluzter/ticktick-ews-bridge/internal/domain/sync"
 )
 
 func TestSQLiteMappingStoreSavesAndLoadsMapping(t *testing.T) {

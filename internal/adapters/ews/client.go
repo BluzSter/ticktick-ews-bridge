@@ -12,7 +12,7 @@ import (
 
 	"github.com/Azure/go-ntlmssp"
 
-	domainsync "github.com/lmboltenkov/ticktick-ews-bridge/internal/domain/sync"
+	domainsync "github.com/bluzter/ticktick-ews-bridge/internal/domain/sync"
 )
 
 type Config struct {

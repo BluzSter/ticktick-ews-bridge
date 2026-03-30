@@ -6,9 +6,9 @@ import (
 	"log/slog"
 	"time"
 
-	ewsport "github.com/lmboltenkov/ticktick-ews-bridge/internal/application/ports/outbound/ews"
-	ticktickport "github.com/lmboltenkov/ticktick-ews-bridge/internal/application/ports/outbound/ticktick"
-	domainsync "github.com/lmboltenkov/ticktick-ews-bridge/internal/domain/sync"
+	ewsport "github.com/bluzter/ticktick-ews-bridge/internal/application/ports/outbound/ews"
+	ticktickport "github.com/bluzter/ticktick-ews-bridge/internal/application/ports/outbound/ticktick"
+	domainsync "github.com/bluzter/ticktick-ews-bridge/internal/domain/sync"
 )
 
 type RetryConfig struct {

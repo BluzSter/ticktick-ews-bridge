@@ -5,8 +5,8 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/lmboltenkov/ticktick-ews-bridge/internal/adapters/observability"
-	"github.com/lmboltenkov/ticktick-ews-bridge/internal/application/ports/inbound"
+	"github.com/bluzter/ticktick-ews-bridge/internal/adapters/observability"
+	"github.com/bluzter/ticktick-ews-bridge/internal/application/ports/inbound"
 )
 
 type WorkerConfig struct {

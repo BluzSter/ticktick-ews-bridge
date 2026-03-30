@@ -3,7 +3,7 @@ package state
 import (
 	"context"
 
-	domainsync "github.com/lmboltenkov/ticktick-ews-bridge/internal/domain/sync"
+	domainsync "github.com/bluzter/ticktick-ews-bridge/internal/domain/sync"
 )
 
 type MappingStore interface {

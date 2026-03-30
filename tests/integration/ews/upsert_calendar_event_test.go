@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	ewsadapter "github.com/lmboltenkov/ticktick-ews-bridge/internal/adapters/ews"
-	domainsync "github.com/lmboltenkov/ticktick-ews-bridge/internal/domain/sync"
+	ewsadapter "github.com/bluzter/ticktick-ews-bridge/internal/adapters/ews"
+	domainsync "github.com/bluzter/ticktick-ews-bridge/internal/domain/sync"
 )
 
 func TestUpsertCalendarEventCreatesItemAndParsesEventID(t *testing.T) {

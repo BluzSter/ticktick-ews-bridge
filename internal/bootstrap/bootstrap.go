@@ -8,14 +8,14 @@ import (
 	"strings"
 	"time"
 
-	ewsadapter "github.com/lmboltenkov/ticktick-ews-bridge/internal/adapters/ews"
-	"github.com/lmboltenkov/ticktick-ews-bridge/internal/adapters/observability"
-	runtimeadapter "github.com/lmboltenkov/ticktick-ews-bridge/internal/adapters/runtime"
-	storeadapter "github.com/lmboltenkov/ticktick-ews-bridge/internal/adapters/store"
-	ticktickadapter "github.com/lmboltenkov/ticktick-ews-bridge/internal/adapters/ticktick"
-	"github.com/lmboltenkov/ticktick-ews-bridge/internal/application/ports/inbound"
-	"github.com/lmboltenkov/ticktick-ews-bridge/internal/application/usecase/syncplannedtasks"
-	"github.com/lmboltenkov/ticktick-ews-bridge/internal/bootstrap/config"
+	ewsadapter "github.com/bluzter/ticktick-ews-bridge/internal/adapters/ews"
+	"github.com/bluzter/ticktick-ews-bridge/internal/adapters/observability"
+	runtimeadapter "github.com/bluzter/ticktick-ews-bridge/internal/adapters/runtime"
+	storeadapter "github.com/bluzter/ticktick-ews-bridge/internal/adapters/store"
+	ticktickadapter "github.com/bluzter/ticktick-ews-bridge/internal/adapters/ticktick"
+	"github.com/bluzter/ticktick-ews-bridge/internal/application/ports/inbound"
+	"github.com/bluzter/ticktick-ews-bridge/internal/application/usecase/syncplannedtasks"
+	"github.com/bluzter/ticktick-ews-bridge/internal/bootstrap/config"
 )
 
 type Dependencies struct {
