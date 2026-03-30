@@ -53,6 +53,11 @@ func NewClient(baseURL, accessToken string) (*Client, error) {
 	}, nil
 }
 
+func (c *Client) CheckConnection(ctx context.Context) error {
+	_, err := c.GetProjects(ctx)
+	return err
+}
+
 func (c *Client) GetProjects(ctx context.Context) ([]ProjectResponse, error) {
 	var projects []ProjectResponse
 	if err := c.getJSON(ctx, "/project", &projects); err != nil {

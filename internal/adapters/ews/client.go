@@ -53,6 +53,24 @@ func NewClient(cfg Config) (*Client, error) {
 	}, nil
 }
 
+func (c *Client) CheckConnection(ctx context.Context) error {
+	body, err := xml.MarshalIndent(newGetFolderEnvelope(c.mailbox), "", "  ")
+	if err != nil {
+		return err
+	}
+
+	responseBody, err := c.doSOAP(ctx, body)
+	if err != nil {
+		return err
+	}
+
+	if !bytes.Contains(responseBody, []byte(`ResponseClass="Success"`)) {
+		return fmt.Errorf("ews healthcheck did not return success response")
+	}
+
+	return nil
+}
+
 func (c *Client) UpsertCalendarEvent(ctx context.Context, task domainsync.PlannedTask, existing *domainsync.CalendarEventRef) (domainsync.CalendarEventRef, error) {
 	if existing == nil {
 		return c.createCalendarEvent(ctx, task)
@@ -179,6 +197,23 @@ type bodyNode struct {
 	Text     string `xml:",chardata"`
 }
 
+type getFolderBody struct {
+	GetFolder getFolderRequest `xml:"m:GetFolder"`
+}
+
+type getFolderRequest struct {
+	FolderShape folderShapeNode `xml:"m:FolderShape"`
+	FolderIDs   folderIDsNode   `xml:"m:FolderIds"`
+}
+
+type folderShapeNode struct {
+	BaseShape string `xml:"t:BaseShape"`
+}
+
+type folderIDsNode struct {
+	DistinguishedFolderID distinguishedFolderID `xml:"t:DistinguishedFolderId"`
+}
+
 type updateItemBody struct {
 	UpdateItem updateItemRequest `xml:"m:UpdateItem"`
 }
@@ -231,6 +266,29 @@ type itemIDEnvelope struct {
 			} `xml:"ResponseMessages"`
 		} `xml:",any"`
 	} `xml:"Body"`
+}
+
+func newGetFolderEnvelope(mailbox string) soapEnvelope {
+	return soapEnvelope{
+		S: "http://schemas.xmlsoap.org/soap/envelope/",
+		M: "http://schemas.microsoft.com/exchange/services/2006/messages",
+		T: "http://schemas.microsoft.com/exchange/services/2006/types",
+		Body: getFolderBody{
+			GetFolder: getFolderRequest{
+				FolderShape: folderShapeNode{
+					BaseShape: "Default",
+				},
+				FolderIDs: folderIDsNode{
+					DistinguishedFolderID: distinguishedFolderID{
+						ID: "calendar",
+						Mailbox: mailboxNode{
+							EmailAddress: mailbox,
+						},
+					},
+				},
+			},
+		},
+	}
 }
 
 func newCreateItemEnvelope(mailbox string, task domainsync.PlannedTask) soapEnvelope {

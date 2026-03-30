@@ -14,22 +14,28 @@ import (
 	storeadapter "github.com/bluzter/ticktick-ews-bridge/internal/adapters/store"
 	ticktickadapter "github.com/bluzter/ticktick-ews-bridge/internal/adapters/ticktick"
 	"github.com/bluzter/ticktick-ews-bridge/internal/application/ports/inbound"
-	"github.com/bluzter/ticktick-ews-bridge/internal/application/usecase/syncplannedtasks"
+	cleanupstalemappings "github.com/bluzter/ticktick-ews-bridge/internal/application/usecase/cleanupstalemappings"
+	findplannedtasks "github.com/bluzter/ticktick-ews-bridge/internal/application/usecase/findplannedtasks"
+	healthcheckusecase "github.com/bluzter/ticktick-ews-bridge/internal/application/usecase/healthcheck"
+	reconcileplannedtask "github.com/bluzter/ticktick-ews-bridge/internal/application/usecase/reconcileplannedtask"
+	synconce "github.com/bluzter/ticktick-ews-bridge/internal/application/usecase/synconce"
 	"github.com/bluzter/ticktick-ews-bridge/internal/bootstrap/config"
 )
 
 type Dependencies struct {
-	Runner inbound.SyncRunner
-	Stdout io.Writer
-	Stderr io.Writer
+	Runner        inbound.SyncRunner
+	Healthchecker inbound.HealthcheckRunner
+	Stdout        io.Writer
+	Stderr        io.Writer
 }
 
 type Application struct {
-	config config.Config
-	logger *slog.Logger
-	runner inbound.SyncRunner
-	stdout io.Writer
-	stderr io.Writer
+	config        config.Config
+	logger        *slog.Logger
+	runner        inbound.SyncRunner
+	healthchecker inbound.HealthcheckRunner
+	stdout        io.Writer
+	stderr        io.Writer
 }
 
 func NewApplication(cfg config.Config, deps Dependencies) (*Application, error) {
@@ -51,30 +57,37 @@ func NewApplication(cfg config.Config, deps Dependencies) (*Application, error) 
 		Level: parseLogLevel(cfg.LogLevel),
 	}))
 
-	if deps.Runner == nil {
-		runner, err := newDefaultRunner(cfg, logger)
-		if err != nil {
-			return nil, err
-		}
-		deps.Runner = runner
-	}
-
 	return &Application{
-		config: cfg,
-		logger: logger,
-		runner: deps.Runner,
-		stdout: stdout,
-		stderr: stderr,
+		config:        cfg,
+		logger:        logger,
+		runner:        deps.Runner,
+		healthchecker: deps.Healthchecker,
+		stdout:        stdout,
+		stderr:        stderr,
 	}, nil
 }
 
 func (a *Application) Run(ctx context.Context, args []string) error {
 	switch {
 	case len(args) == 1 && args[0] == "healthcheck":
-		_, err := fmt.Fprintln(a.stdout, "ok")
+		healthchecker, err := a.healthcheckRunner()
+		if err != nil {
+			return err
+		}
+
+		if err := healthchecker.RunHealthcheck(ctx); err != nil {
+			return err
+		}
+
+		_, err = fmt.Fprintln(a.stdout, "ok")
 		return err
 	case len(args) == 2 && args[0] == "sync" && args[1] == "once":
-		result, err := a.runner.SyncOnce(ctx)
+		runner, err := a.syncRunner()
+		if err != nil {
+			return err
+		}
+
+		result, err := runner.SyncOnce(ctx)
 		if err != nil {
 			return err
 		}
@@ -86,11 +99,40 @@ func (a *Application) Run(ctx context.Context, args []string) error {
 
 		return writeSyncSummary(a.stdout, result)
 	case len(args) == 1 && args[0] == "worker":
+		runner, err := a.syncRunner()
+		if err != nil {
+			return err
+		}
+
 		a.logger.InfoContext(ctx, "worker started", "sync_interval", a.config.SyncInterval.String())
-		return a.runner.RunWorker(ctx)
+		return runner.RunWorker(ctx)
 	default:
 		return fmt.Errorf("unknown command: %s", strings.Join(args, " "))
 	}
+}
+
+func (a *Application) syncRunner() (inbound.SyncRunner, error) {
+	if a.runner == nil {
+		runner, err := newDefaultRunner(a.config, a.logger)
+		if err != nil {
+			return nil, err
+		}
+		a.runner = runner
+	}
+
+	return a.runner, nil
+}
+
+func (a *Application) healthcheckRunner() (inbound.HealthcheckRunner, error) {
+	if a.healthchecker == nil {
+		healthchecker, err := newDefaultHealthchecker(a.config)
+		if err != nil {
+			return nil, err
+		}
+		a.healthchecker = healthchecker
+	}
+
+	return a.healthchecker, nil
 }
 
 type NoopSyncRunner struct{}
@@ -133,10 +175,11 @@ func newDefaultRunner(cfg config.Config, logger *slog.Logger) (inbound.SyncRunne
 			Logger:   logger,
 		},
 	)
+	finder := findplannedtasks.NewService(reader)
 
 	if !configHasEWS(cfg) {
 		return runtimeadapter.NewWorkerRunner(
-			syncplannedtasks.NewService(reader, nil, nil, nil, nil),
+			synconce.NewService(nil, finder, nil, nil),
 			runtimeadapter.WorkerConfig{
 				Interval: cfg.SyncInterval,
 				Logger:   logger,
@@ -180,15 +223,41 @@ func newDefaultRunner(cfg config.Config, logger *slog.Logger) (inbound.SyncRunne
 			Logger:   logger,
 		},
 	)
+	reconciler := reconcileplannedtask.NewService(mappingStore, mappingStore, upserter, nil)
+	cleaner := cleanupstalemappings.NewService(mappingStore, mappingStore, canceler, nil)
 
 	return runtimeadapter.NewWorkerRunner(
-		syncplannedtasks.NewService(reader, upserter, canceler, mappingStore, syncLock),
+		synconce.NewService(syncLock, finder, reconciler, cleaner),
 		runtimeadapter.WorkerConfig{
 			Interval: cfg.SyncInterval,
 			Logger:   logger,
 			Metrics:  observability.NewMetrics(),
 		},
 	), nil
+}
+
+func newDefaultHealthchecker(cfg config.Config) (inbound.HealthcheckRunner, error) {
+	if err := validateHealthcheckConfig(cfg); err != nil {
+		return nil, err
+	}
+
+	ticktickClient, err := ticktickadapter.NewClient(cfg.TickTickBaseURL, cfg.TickTickAccessToken)
+	if err != nil {
+		return nil, err
+	}
+
+	ewsClient, err := ewsadapter.NewClient(ewsadapter.Config{
+		BaseURL:  cfg.EWSBaseURL,
+		Username: cfg.EWSUsername,
+		Password: cfg.EWSPassword,
+		Domain:   cfg.EWSDomain,
+		Mailbox:  cfg.EWSMailbox,
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	return healthcheckusecase.NewService(ticktickClient, ewsClient), nil
 }
 
 func writeSyncSummary(writer io.Writer, result inbound.SyncOnceResult) error {
@@ -268,5 +337,20 @@ func configHasEWS(cfg config.Config) bool {
 		strings.TrimSpace(cfg.EWSUsername) != "" ||
 		strings.TrimSpace(cfg.EWSPassword) != "" ||
 		strings.TrimSpace(cfg.EWSDomain) != "" ||
+		strings.TrimSpace(cfg.EWSMailbox) != ""
+}
+
+func validateHealthcheckConfig(cfg config.Config) error {
+	if strings.TrimSpace(cfg.TickTickAccessToken) == "" || !configHasRequiredEWS(cfg) {
+		return fmt.Errorf("healthcheck requires TickTick access token and full EWS configuration")
+	}
+
+	return nil
+}
+
+func configHasRequiredEWS(cfg config.Config) bool {
+	return strings.TrimSpace(cfg.EWSBaseURL) != "" &&
+		strings.TrimSpace(cfg.EWSUsername) != "" &&
+		strings.TrimSpace(cfg.EWSPassword) != "" &&
 		strings.TrimSpace(cfg.EWSMailbox) != ""
 }
