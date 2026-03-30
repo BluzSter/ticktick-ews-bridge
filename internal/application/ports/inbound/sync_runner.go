@@ -1,8 +1,16 @@
 package inbound
 
-import "context"
+import (
+	"context"
+
+	domainsync "github.com/lmboltenkov/ticktick-ews-bridge/internal/domain/sync"
+)
+
+type SyncOnceResult struct {
+	PlannedTasks []domainsync.PlannedTask
+}
 
 type SyncRunner interface {
-	SyncOnce(context.Context) error
+	SyncOnce(context.Context) (SyncOnceResult, error)
 	RunWorker(context.Context) error
 }

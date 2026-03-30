@@ -10,21 +10,26 @@ const (
 	defaultAppEnv       = "development"
 	defaultLogLevel     = "info"
 	defaultSyncInterval = 5 * time.Minute
+	defaultTickTickURL  = "https://api.ticktick.com/open/v1"
 )
 
 type Config struct {
-	AppEnv       string
-	LogLevel     string
-	SQLitePath   string
-	SyncInterval time.Duration
+	AppEnv              string
+	LogLevel            string
+	SQLitePath          string
+	SyncInterval        time.Duration
+	TickTickBaseURL     string
+	TickTickAccessToken string
 }
 
 func LoadFromEnv() (Config, error) {
 	cfg := Config{
-		AppEnv:       readEnv("BRIDGE_APP_ENV", defaultAppEnv),
-		LogLevel:     readEnv("BRIDGE_LOG_LEVEL", defaultLogLevel),
-		SQLitePath:   strings.TrimSpace(os.Getenv("BRIDGE_SQLITE_PATH")),
-		SyncInterval: defaultSyncInterval,
+		AppEnv:              readEnv("BRIDGE_APP_ENV", defaultAppEnv),
+		LogLevel:            readEnv("BRIDGE_LOG_LEVEL", defaultLogLevel),
+		SQLitePath:          strings.TrimSpace(os.Getenv("BRIDGE_SQLITE_PATH")),
+		SyncInterval:        defaultSyncInterval,
+		TickTickBaseURL:     readEnv("BRIDGE_TICKTICK_BASE_URL", defaultTickTickURL),
+		TickTickAccessToken: strings.TrimSpace(os.Getenv("BRIDGE_TICKTICK_ACCESS_TOKEN")),
 	}
 
 	if raw := strings.TrimSpace(os.Getenv("BRIDGE_SYNC_INTERVAL")); raw != "" {

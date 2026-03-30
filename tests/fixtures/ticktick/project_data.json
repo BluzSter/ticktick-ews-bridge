@@ -1,0 +1,24 @@
+{
+  "project": {
+    "id": "project-1",
+    "name": "Calendar"
+  },
+  "tasks": [
+    {
+      "id": "task-scheduled",
+      "projectId": "project-1",
+      "title": "Prepare roadmap",
+      "content": "Draft Q2 milestones",
+      "startDate": "2026-03-31T09:00:00+03:00",
+      "dueDate": "2026-03-31T10:00:00+03:00",
+      "timeZone": "Europe/Moscow"
+    },
+    {
+      "id": "task-unscheduled",
+      "projectId": "project-1",
+      "title": "Inbox idea",
+      "content": "No calendar date",
+      "timeZone": "Europe/Moscow"
+    }
+  ]
+}
