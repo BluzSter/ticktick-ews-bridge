@@ -53,6 +53,7 @@ Key assumptions:
 - EWS auth is NTLM
 - timezone is configurable and normalized before entering application layer
 - idempotency is guaranteed by a persisted task-to-event mapping store
+- each completed task is merged back into `main` immediately after verification, before work starts on the next task
 
 Implementation libraries fixed for v1:
 - TickTick adapter: `net/http` + `golang.org/x/oauth2`, with request/response models owned inside `internal/adapters/ticktick`
@@ -64,9 +65,9 @@ Implementation libraries fixed for v1:
 
 Core service:
 - Create: `cmd/bridge/main.go`
-- Create: `internal/app/bootstrap.go`
-- Create: `internal/app/config/config.go`
-- Create: `internal/app/config/validate.go`
+- Create: `internal/bootstrap/bootstrap.go`
+- Create: `internal/bootstrap/config/config.go`
+- Create: `internal/bootstrap/config/validate.go`
 
 Domain:
 - Create: `internal/domain/sync/planned_task.go`
@@ -118,9 +119,9 @@ Ops/docs:
 
 **Files:**
 - Create: `cmd/bridge/main.go`
-- Create: `internal/app/bootstrap.go`
-- Create: `internal/app/config/config.go`
-- Create: `internal/app/config/validate.go`
+- Create: `internal/bootstrap/bootstrap.go`
+- Create: `internal/bootstrap/config/config.go`
+- Create: `internal/bootstrap/config/validate.go`
 - Create: `internal/application/ports/inbound/sync_runner.go`
 - Test: `tests/unit/config_validate_test.go`
 - Test: `tests/component/cli_bootstrap_test.go`
@@ -239,7 +240,7 @@ Ops/docs:
 - Modify: `cmd/bridge/main.go`
 - Create: `internal/adapters/observability/logger.go`
 - Create: `internal/adapters/observability/metrics.go`
-- Modify: `internal/app/bootstrap.go`
+- Modify: `internal/bootstrap/bootstrap.go`
 - Test: `tests/integration/ews/upsert_calendar_event_test.go`
 - Test: `tests/component/worker_healthcheck_test.go`
 
@@ -311,4 +312,4 @@ Component:
 - TickTick integration uses the official HTTP API via `net/http` + `golang.org/x/oauth2`; no third-party TickTick SDK is planned
 - EWS integration uses `github.com/Azure/go-ntlmssp` with SOAP marshaling in the adapter; no third-party EWS SDK is planned for v1
 - Local mapping store is SQLite for v1 and is not abstracted behind alternative storage implementations beyond the application port boundary
-- Each completed task in implementation stops for explicit user confirmation before continuing to the next task
+- Each completed task is verified, merged into `main`, and only then implementation stops for explicit user confirmation before continuing to the next task
