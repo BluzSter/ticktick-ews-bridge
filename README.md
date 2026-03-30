@@ -15,6 +15,7 @@ Local verification flow now covers both:
 - updating the same EWS event when the TickTick task changes
 - deleting the mapped EWS event when the TickTick task disappears from the TickTick schedule
 - preventing overlapping sync cycles with a SQLite-backed sync lock
+- `worker` mode with periodic sync, retries, and structured cycle logs
 
 ## Local Run
 
@@ -70,3 +71,14 @@ go run ./cmd/bridge sync once
 
 When EWS variables are absent, this stays in read-only dry-run mode.
 When EWS variables are present, it performs the create/update/delete sync against Exchange EWS and persists mappings in `BRIDGE_SQLITE_PATH`.
+
+Worker mode:
+
+```bash
+set -a
+source .env.local
+set +a
+go run ./cmd/bridge worker
+```
+
+Container and service deployment details are in [docs/runbook/ticktick-ews-bridge.md](/Users/lmboltenkov/Documents/startup/ticktick-ews-bridge/.worktrees/phase3-production-hardening/docs/runbook/ticktick-ews-bridge.md).

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	ewsadapter "github.com/lmboltenkov/ticktick-ews-bridge/internal/adapters/ews"
+	"github.com/lmboltenkov/ticktick-ews-bridge/internal/adapters/observability"
 	storeadapter "github.com/lmboltenkov/ticktick-ews-bridge/internal/adapters/store"
 	ticktickadapter "github.com/lmboltenkov/ticktick-ews-bridge/internal/adapters/ticktick"
 	"github.com/lmboltenkov/ticktick-ews-bridge/internal/application/ports/inbound"
@@ -45,17 +46,17 @@ func NewApplication(cfg config.Config, deps Dependencies) (*Application, error) 
 		return nil, fmt.Errorf("stderr writer is required")
 	}
 
+	logger := slog.New(slog.NewJSONHandler(stderr, &slog.HandlerOptions{
+		Level: parseLogLevel(cfg.LogLevel),
+	}))
+
 	if deps.Runner == nil {
-		runner, err := newDefaultRunner(cfg)
+		runner, err := newDefaultRunner(cfg, logger)
 		if err != nil {
 			return nil, err
 		}
 		deps.Runner = runner
 	}
-
-	logger := slog.New(slog.NewJSONHandler(stderr, &slog.HandlerOptions{
-		Level: parseLogLevel(cfg.LogLevel),
-	}))
 
 	return &Application{
 		config: cfg,
@@ -114,7 +115,7 @@ func parseLogLevel(value string) slog.Level {
 	}
 }
 
-func newDefaultRunner(cfg config.Config) (inbound.SyncRunner, error) {
+func newDefaultRunner(cfg config.Config, logger *slog.Logger) (inbound.SyncRunner, error) {
 	if strings.TrimSpace(cfg.TickTickAccessToken) == "" {
 		return NoopSyncRunner{}, nil
 	}
@@ -124,10 +125,23 @@ func newDefaultRunner(cfg config.Config) (inbound.SyncRunner, error) {
 		return nil, err
 	}
 
-	reader := ticktickadapter.NewPlannedTaskReader(client)
+	reader := observability.NewRetryingPlannedTaskLoader(
+		ticktickadapter.NewPlannedTaskReader(client),
+		observability.RetryConfig{
+			Attempts: 3,
+			Logger:   logger,
+		},
+	)
 
 	if !configHasEWS(cfg) {
-		return syncplannedtasks.NewService(reader, nil, nil, nil, nil), nil
+		return observability.NewWorkerRunner(
+			syncplannedtasks.NewService(reader, nil, nil, nil, nil),
+			observability.WorkerConfig{
+				Interval: cfg.SyncInterval,
+				Logger:   logger,
+				Metrics:  observability.NewMetrics(),
+			},
+		), nil
 	}
 
 	ewsClient, err := ewsadapter.NewClient(ewsadapter.Config{
@@ -151,7 +165,29 @@ func newDefaultRunner(cfg config.Config) (inbound.SyncRunner, error) {
 		return nil, err
 	}
 
-	return syncplannedtasks.NewService(reader, ewsClient, ewsClient, mappingStore, syncLock), nil
+	upserter := observability.NewRetryingCalendarEventUpserter(
+		ewsClient,
+		observability.RetryConfig{
+			Attempts: 3,
+			Logger:   logger,
+		},
+	)
+	canceler := observability.NewRetryingCalendarEventCanceler(
+		ewsClient,
+		observability.RetryConfig{
+			Attempts: 3,
+			Logger:   logger,
+		},
+	)
+
+	return observability.NewWorkerRunner(
+		syncplannedtasks.NewService(reader, upserter, canceler, mappingStore, syncLock),
+		observability.WorkerConfig{
+			Interval: cfg.SyncInterval,
+			Logger:   logger,
+			Metrics:  observability.NewMetrics(),
+		},
+	), nil
 }
 
 func writeSyncSummary(writer io.Writer, result inbound.SyncOnceResult) error {

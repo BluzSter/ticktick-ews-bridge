@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"os/signal"
+	"syscall"
 
 	"github.com/lmboltenkov/ticktick-ews-bridge/internal/bootstrap"
 	"github.com/lmboltenkov/ticktick-ews-bridge/internal/bootstrap/config"
@@ -17,6 +19,9 @@ func main() {
 }
 
 func run(args []string) error {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
 	cfg, err := config.LoadFromEnv()
 	if err != nil {
 		return err
@@ -30,5 +35,5 @@ func run(args []string) error {
 		return err
 	}
 
-	return application.Run(context.Background(), args)
+	return application.Run(ctx, args)
 }

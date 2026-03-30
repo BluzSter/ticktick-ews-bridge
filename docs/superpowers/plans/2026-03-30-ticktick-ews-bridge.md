@@ -244,14 +244,14 @@ Ops/docs:
 - Test: `tests/integration/ews/upsert_calendar_event_test.go`
 - Test: `tests/component/worker_healthcheck_test.go`
 
-- [ ] **Step 1: Write failing component test for periodic worker loop and `healthcheck`**
-- [ ] **Step 2: Implement 5-minute scheduler loop**
-- [ ] **Step 3: Add structured sync-cycle summaries and error taxonomy**
-- [ ] **Step 4: Add metrics for runs, created, updated, deleted, failed**
-- [ ] **Step 5: Write failing integration tests for retry behavior at outbound adapter boundaries**
-- [ ] **Step 6: Add bounded retries around outbound adapters**
-- [ ] **Step 7: Run integration and component tests**
-- [ ] **Step 8: Commit `feat(worker): add scheduled sync and observability`**
+- [x] **Step 1: Write failing component test for periodic worker loop and `healthcheck`**
+- [x] **Step 2: Implement 5-minute scheduler loop**
+- [x] **Step 3: Add structured sync-cycle summaries and error taxonomy**
+- [x] **Step 4: Add metrics for runs, created, updated, deleted, failed**
+- [x] **Step 5: Write failing integration tests for retry behavior at outbound adapter boundaries**
+- [x] **Step 6: Add bounded retries around outbound adapters**
+- [x] **Step 7: Run integration and component tests**
+- [x] **Step 8: Commit `feat(worker): add scheduled sync and observability`**
 
 **Acceptance:**
 - Worker runs periodic sync every 5 minutes
@@ -267,11 +267,11 @@ Ops/docs:
 - Optionally create: `deploy/systemd/ticktick-ews-bridge.service`
 - Test: startup smoke via container command
 
-- [ ] **Step 1: Add deployment packaging for local/prod-like environments**
-- [ ] **Step 2: Document required secrets and config variables**
-- [ ] **Step 3: Document first-run validation and troubleshooting**
-- [ ] **Step 4: Validate container/service startup with example config**
-- [ ] **Step 5: Commit `docs(runbook): add deployment and operations guide`**
+- [x] **Step 1: Add deployment packaging for local/prod-like environments**
+- [x] **Step 2: Document required secrets and config variables**
+- [x] **Step 3: Document first-run validation and troubleshooting**
+- [x] **Step 4: Validate container/service startup with example config**
+- [x] **Step 5: Commit `docs(runbook): add deployment and operations guide`**
 
 **Acceptance:**
 - Operator can configure TickTick and EWS credentials

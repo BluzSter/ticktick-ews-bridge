@@ -1,0 +1,15 @@
+[Unit]
+Description=TickTick to EWS bridge worker
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+EnvironmentFile=/etc/ticktick-ews-bridge.env
+WorkingDirectory=/opt/ticktick-ews-bridge
+ExecStart=/usr/local/bin/bridge worker
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
