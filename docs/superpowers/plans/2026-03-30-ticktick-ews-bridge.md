@@ -186,16 +186,16 @@ Ops/docs:
 - Test: `tests/integration/store/sqlite_mapping_store_test.go`
 - Test: `tests/component/cli_sync_once_test.go`
 
-- [ ] **Step 1: Write failing component test for creating a new EWS event from a new scheduled TickTick task through `sync once`**
-- [ ] **Step 2: Add outbound ports for EWS upsert and mapping persistence**
-- [ ] **Step 3: Implement sync use case create path**
-- [ ] **Step 4: Implement EWS NTLM client with `github.com/Azure/go-ntlmssp` and SOAP envelopes on `encoding/xml`**
-- [ ] **Step 4a: Implement event create adapter without introducing a third-party EWS SDK**
-- [ ] **Step 5: Write failing integration tests for EWS adapter and SQLite mapping store**
-- [ ] **Step 6: Persist TickTick-to-EWS mapping after successful create**
-- [ ] **Step 7: Return operator-visible sync summary**
-- [ ] **Step 8: Run component and integration tests**
-- [ ] **Step 9: Commit `feat(sync): create EWS events for new planned tasks`**
+- [x] **Step 1: Write failing component test for creating a new EWS event from a new scheduled TickTick task through `sync once`**
+- [x] **Step 2: Add outbound ports for EWS upsert and mapping persistence**
+- [x] **Step 3: Implement sync use case create path**
+- [x] **Step 4: Implement EWS NTLM client with `github.com/Azure/go-ntlmssp` and SOAP envelopes on `encoding/xml`**
+- [x] **Step 4a: Implement event create adapter without introducing a third-party EWS SDK**
+- [x] **Step 5: Write failing integration tests for EWS adapter and SQLite mapping store**
+- [x] **Step 6: Persist TickTick-to-EWS mapping after successful create**
+- [x] **Step 7: Return operator-visible sync summary**
+- [x] **Step 8: Run component and integration tests**
+- [x] **Step 9: Commit `feat(sync): create EWS events for new planned tasks`**
 
 **Acceptance:**
 - New scheduled task creates one EWS calendar event
@@ -217,15 +217,15 @@ Ops/docs:
 - Test: `tests/integration/ews/upsert_calendar_event_test.go`
 - Test: `tests/component/cli_sync_once_test.go`
 
-- [ ] **Step 1: Write failing unit tests for checksum and change detection rules**
-- [ ] **Step 2: Write failing component tests for update, unchanged idempotent re-run, and delete/cancel through `sync once`**
-- [ ] **Step 3: Add checksum comparison to detect meaningful TickTick changes**
-- [ ] **Step 4: Update existing EWS event when mapped task changed**
-- [ ] **Step 5: Mark unseen mappings and cancel/delete orphaned EWS events**
-- [ ] **Step 6: Write failing integration tests for SQLite lock and mapping state transitions**
-- [ ] **Step 7: Add sync lock to prevent overlapping runs**
-- [ ] **Step 8: Run unit, integration, and component tests**
-- [ ] **Step 9: Commit `feat(sync): upsert and cancel removed events`**
+- [x] **Step 1: Write failing unit tests for checksum and change detection rules**
+- [x] **Step 2: Write failing component tests for update, unchanged idempotent re-run, and delete/cancel through `sync once`**
+- [x] **Step 3: Add checksum comparison to detect meaningful TickTick changes**
+- [x] **Step 4: Update existing EWS event when mapped task changed**
+- [x] **Step 5: Mark unseen mappings and cancel/delete orphaned EWS events**
+- [x] **Step 6: Write failing integration tests for SQLite lock and mapping state transitions**
+- [x] **Step 7: Add sync lock to prevent overlapping runs**
+- [x] **Step 8: Run unit, integration, and component tests**
+- [x] **Step 9: Commit `feat(sync): upsert and cancel removed events`**
 
 **Acceptance:**
 - Title/description/time changes update the same EWS event

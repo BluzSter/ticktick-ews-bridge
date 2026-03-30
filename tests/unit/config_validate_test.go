@@ -73,3 +73,59 @@ func TestLoadFromEnvAppliesDefaultsAndReadsValues(t *testing.T) {
 		t.Fatalf("expected default sync interval to be 5m, got %s", cfg.SyncInterval)
 	}
 }
+
+func TestValidateRejectsPartialEWSConfiguration(t *testing.T) {
+	t.Parallel()
+
+	cfg := bridgeconfig.Config{
+		AppEnv:       "test",
+		LogLevel:     "info",
+		SQLitePath:   "state.db",
+		SyncInterval: 5 * time.Minute,
+		EWSBaseURL:   "https://exchange.example.com/EWS/Exchange.asmx",
+		EWSUsername:  "svc-bridge",
+	}
+
+	err := bridgeconfig.Validate(cfg)
+	if err == nil {
+		t.Fatal("expected validation error for partial EWS config")
+	}
+
+	if !strings.Contains(err.Error(), "ews_password") || !strings.Contains(err.Error(), "ews_mailbox") {
+		t.Fatalf("expected missing EWS field validation errors, got %v", err)
+	}
+}
+
+func TestLoadFromEnvReadsEWSValues(t *testing.T) {
+	t.Setenv("BRIDGE_SQLITE_PATH", "/tmp/bridge.db")
+	t.Setenv("BRIDGE_EWS_BASE_URL", "https://exchange.example.com/EWS/Exchange.asmx")
+	t.Setenv("BRIDGE_EWS_USERNAME", "svc-bridge")
+	t.Setenv("BRIDGE_EWS_PASSWORD", "secret")
+	t.Setenv("BRIDGE_EWS_DOMAIN", "EXAMPLE")
+	t.Setenv("BRIDGE_EWS_MAILBOX", "calendar@example.com")
+
+	cfg, err := bridgeconfig.LoadFromEnv()
+	if err != nil {
+		t.Fatalf("expected config to load, got %v", err)
+	}
+
+	if cfg.EWSBaseURL != "https://exchange.example.com/EWS/Exchange.asmx" {
+		t.Fatalf("expected EWS base URL to be loaded, got %q", cfg.EWSBaseURL)
+	}
+
+	if cfg.EWSUsername != "svc-bridge" {
+		t.Fatalf("expected EWS username to be loaded, got %q", cfg.EWSUsername)
+	}
+
+	if cfg.EWSPassword != "secret" {
+		t.Fatalf("expected EWS password to be loaded, got %q", cfg.EWSPassword)
+	}
+
+	if cfg.EWSDomain != "EXAMPLE" {
+		t.Fatalf("expected EWS domain to be loaded, got %q", cfg.EWSDomain)
+	}
+
+	if cfg.EWSMailbox != "calendar@example.com" {
+		t.Fatalf("expected EWS mailbox to be loaded, got %q", cfg.EWSMailbox)
+	}
+}

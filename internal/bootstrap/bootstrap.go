@@ -8,6 +8,8 @@ import (
 	"strings"
 	"time"
 
+	ewsadapter "github.com/lmboltenkov/ticktick-ews-bridge/internal/adapters/ews"
+	storeadapter "github.com/lmboltenkov/ticktick-ews-bridge/internal/adapters/store"
 	ticktickadapter "github.com/lmboltenkov/ticktick-ews-bridge/internal/adapters/ticktick"
 	"github.com/lmboltenkov/ticktick-ews-bridge/internal/application/ports/inbound"
 	"github.com/lmboltenkov/ticktick-ews-bridge/internal/application/usecase/syncplannedtasks"
@@ -122,7 +124,34 @@ func newDefaultRunner(cfg config.Config) (inbound.SyncRunner, error) {
 		return nil, err
 	}
 
-	return syncplannedtasks.NewService(ticktickadapter.NewPlannedTaskReader(client)), nil
+	reader := ticktickadapter.NewPlannedTaskReader(client)
+
+	if !configHasEWS(cfg) {
+		return syncplannedtasks.NewService(reader, nil, nil, nil, nil), nil
+	}
+
+	ewsClient, err := ewsadapter.NewClient(ewsadapter.Config{
+		BaseURL:  cfg.EWSBaseURL,
+		Username: cfg.EWSUsername,
+		Password: cfg.EWSPassword,
+		Domain:   cfg.EWSDomain,
+		Mailbox:  cfg.EWSMailbox,
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	mappingStore, err := storeadapter.NewSQLiteMappingStore(cfg.SQLitePath)
+	if err != nil {
+		return nil, err
+	}
+
+	syncLock, err := storeadapter.NewSQLiteSyncLock(cfg.SQLitePath)
+	if err != nil {
+		return nil, err
+	}
+
+	return syncplannedtasks.NewService(reader, ewsClient, ewsClient, mappingStore, syncLock), nil
 }
 
 func writeSyncSummary(writer io.Writer, result inbound.SyncOnceResult) error {
@@ -145,7 +174,48 @@ func writeSyncSummary(writer io.Writer, result inbound.SyncOnceResult) error {
 		}
 	}
 
-	return nil
+	for _, mapping := range result.Created {
+		if _, err := fmt.Fprintf(
+			writer,
+			"created task_id=%s ews_event_id=%s\n",
+			mapping.TickTickTaskID,
+			mapping.EWSEventID,
+		); err != nil {
+			return err
+		}
+	}
+
+	for _, mapping := range result.Updated {
+		if _, err := fmt.Fprintf(
+			writer,
+			"updated task_id=%s ews_event_id=%s\n",
+			mapping.TickTickTaskID,
+			mapping.EWSEventID,
+		); err != nil {
+			return err
+		}
+	}
+
+	for _, mapping := range result.Deleted {
+		if _, err := fmt.Fprintf(
+			writer,
+			"deleted task_id=%s ews_event_id=%s\n",
+			mapping.TickTickTaskID,
+			mapping.EWSEventID,
+		); err != nil {
+			return err
+		}
+	}
+
+	_, err := fmt.Fprintf(
+		writer,
+		"summary created=%d updated=%d deleted=%d skipped=%d\n",
+		len(result.Created),
+		len(result.Updated),
+		len(result.Deleted),
+		len(result.Skipped),
+	)
+	return err
 }
 
 func formatTaskTime(value time.Time) string {
@@ -154,4 +224,12 @@ func formatTaskTime(value time.Time) string {
 	}
 
 	return value.Format(time.RFC3339)
+}
+
+func configHasEWS(cfg config.Config) bool {
+	return strings.TrimSpace(cfg.EWSBaseURL) != "" ||
+		strings.TrimSpace(cfg.EWSUsername) != "" ||
+		strings.TrimSpace(cfg.EWSPassword) != "" ||
+		strings.TrimSpace(cfg.EWSDomain) != "" ||
+		strings.TrimSpace(cfg.EWSMailbox) != ""
 }

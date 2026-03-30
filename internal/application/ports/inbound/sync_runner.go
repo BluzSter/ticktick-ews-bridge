@@ -8,6 +8,10 @@ import (
 
 type SyncOnceResult struct {
 	PlannedTasks []domainsync.PlannedTask
+	Created      []domainsync.Mapping
+	Updated      []domainsync.Mapping
+	Deleted      []domainsync.Mapping
+	Skipped      []domainsync.PlannedTask
 }
 
 type SyncRunner interface {

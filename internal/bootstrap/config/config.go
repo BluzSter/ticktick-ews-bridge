@@ -20,6 +20,11 @@ type Config struct {
 	SyncInterval        time.Duration
 	TickTickBaseURL     string
 	TickTickAccessToken string
+	EWSBaseURL          string
+	EWSUsername         string
+	EWSPassword         string
+	EWSDomain           string
+	EWSMailbox          string
 }
 
 func LoadFromEnv() (Config, error) {
@@ -30,6 +35,11 @@ func LoadFromEnv() (Config, error) {
 		SyncInterval:        defaultSyncInterval,
 		TickTickBaseURL:     readEnv("BRIDGE_TICKTICK_BASE_URL", defaultTickTickURL),
 		TickTickAccessToken: strings.TrimSpace(os.Getenv("BRIDGE_TICKTICK_ACCESS_TOKEN")),
+		EWSBaseURL:          strings.TrimSpace(os.Getenv("BRIDGE_EWS_BASE_URL")),
+		EWSUsername:         strings.TrimSpace(os.Getenv("BRIDGE_EWS_USERNAME")),
+		EWSPassword:         strings.TrimSpace(os.Getenv("BRIDGE_EWS_PASSWORD")),
+		EWSDomain:           strings.TrimSpace(os.Getenv("BRIDGE_EWS_DOMAIN")),
+		EWSMailbox:          strings.TrimSpace(os.Getenv("BRIDGE_EWS_MAILBOX")),
 	}
 
 	if raw := strings.TrimSpace(os.Getenv("BRIDGE_SYNC_INTERVAL")); raw != "" {
