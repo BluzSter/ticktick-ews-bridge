@@ -168,10 +168,10 @@ type itemsNode struct {
 }
 
 type calendarItemNode struct {
-	Subject string   `xml:"t:Subject,omitempty"`
-	Body    bodyNode `xml:"t:Body,omitempty"`
-	Start   string   `xml:"t:Start,omitempty"`
-	End     string   `xml:"t:End,omitempty"`
+	Subject string    `xml:"t:Subject,omitempty"`
+	Body    *bodyNode `xml:"t:Body,omitempty"`
+	Start   string    `xml:"t:Start,omitempty"`
+	End     string    `xml:"t:End,omitempty"`
 }
 
 type bodyNode struct {
@@ -184,8 +184,10 @@ type updateItemBody struct {
 }
 
 type updateItemRequest struct {
-	ConflictResolution string          `xml:"ConflictResolution,attr"`
-	ItemChanges        itemChangesNode `xml:"m:ItemChanges"`
+	MessageDisposition                    string          `xml:"MessageDisposition,attr"`
+	ConflictResolution                    string          `xml:"ConflictResolution,attr"`
+	SendMeetingInvitationsOrCancellations string          `xml:"SendMeetingInvitationsOrCancellations,attr"`
+	ItemChanges                           itemChangesNode `xml:"m:ItemChanges"`
 }
 
 type itemChangesNode struct {
@@ -251,7 +253,7 @@ func newCreateItemEnvelope(mailbox string, task domainsync.PlannedTask) soapEnve
 				Items: itemsNode{
 					CalendarItem: calendarItemNode{
 						Subject: task.Title,
-						Body: bodyNode{
+						Body: &bodyNode{
 							BodyType: "Text",
 							Text:     task.Description,
 						},
@@ -272,7 +274,9 @@ func newUpdateItemEnvelope(task domainsync.PlannedTask, existing domainsync.Cale
 		T: "http://schemas.microsoft.com/exchange/services/2006/types",
 		Body: updateItemBody{
 			UpdateItem: updateItemRequest{
-				ConflictResolution: "AlwaysOverwrite",
+				MessageDisposition:                    "SaveOnly",
+				ConflictResolution:                    "AlwaysOverwrite",
+				SendMeetingInvitationsOrCancellations: "SendToNone",
 				ItemChanges: itemChangesNode{
 					ItemChange: itemChangeNode{
 						ItemID: itemIDNode{
@@ -288,7 +292,7 @@ func newUpdateItemEnvelope(task domainsync.PlannedTask, existing domainsync.Cale
 								{
 									FieldURI: fieldURINode{FieldURI: "item:Body"},
 									CalendarItem: calendarItemNode{
-										Body: bodyNode{BodyType: "Text", Text: task.Description},
+										Body: &bodyNode{BodyType: "Text", Text: task.Description},
 									},
 								},
 								{

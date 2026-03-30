@@ -158,6 +158,18 @@ func TestUpsertCalendarEventUpdatesExistingItem(t *testing.T) {
 	if !strings.Contains(receivedBody, "Prepare updated roadmap") {
 		t.Fatalf("expected updated title in SOAP request, got %q", receivedBody)
 	}
+
+	if !strings.Contains(receivedBody, `MessageDisposition="SaveOnly"`) {
+		t.Fatalf("expected SaveOnly message disposition in UpdateItem request, got %q", receivedBody)
+	}
+
+	if !strings.Contains(receivedBody, `SendMeetingInvitationsOrCancellations="SendToNone"`) {
+		t.Fatalf("expected SendToNone invitations mode in UpdateItem request, got %q", receivedBody)
+	}
+
+	if strings.Contains(receivedBody, `BodyType=""`) {
+		t.Fatalf("expected UpdateItem request to omit empty body payloads, got %q", receivedBody)
+	}
 }
 
 func TestCancelCalendarEventDeletesExistingItem(t *testing.T) {
