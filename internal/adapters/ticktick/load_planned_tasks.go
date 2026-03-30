@@ -95,12 +95,22 @@ func parseTickTickTime(value string) (time.Time, error) {
 		return time.Time{}, nil
 	}
 
-	parsed, err := time.Parse(time.RFC3339, value)
-	if err != nil {
-		return time.Time{}, err
+	layouts := []string{
+		time.RFC3339,
+		"2006-01-02T15:04:05.000-0700",
+		"2006-01-02T15:04:05-0700",
 	}
 
-	return parsed, nil
+	var lastErr error
+	for _, layout := range layouts {
+		parsed, err := time.Parse(layout, value)
+		if err == nil {
+			return parsed, nil
+		}
+		lastErr = err
+	}
+
+	return time.Time{}, lastErr
 }
 
 func firstScheduledTime(task domainsync.PlannedTask) time.Time {

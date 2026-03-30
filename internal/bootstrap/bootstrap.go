@@ -12,7 +12,6 @@ import (
 	"github.com/lmboltenkov/ticktick-ews-bridge/internal/application/ports/inbound"
 	"github.com/lmboltenkov/ticktick-ews-bridge/internal/application/usecase/syncplannedtasks"
 	"github.com/lmboltenkov/ticktick-ews-bridge/internal/bootstrap/config"
-	domainsync "github.com/lmboltenkov/ticktick-ews-bridge/internal/domain/sync"
 )
 
 type Dependencies struct {
@@ -135,10 +134,11 @@ func writeSyncSummary(writer io.Writer, result inbound.SyncOnceResult) error {
 
 		if _, err := fmt.Fprintf(
 			writer,
-			"%s | %s | %s | %s\n",
+			"%s | %s | start=%s | due=%s | %s\n",
 			task.ID,
 			task.Title,
-			firstScheduledTime(task).Format(time.RFC3339),
+			formatTaskTime(task.StartAt),
+			formatTaskTime(task.DueAt),
 			description,
 		); err != nil {
 			return err
@@ -148,10 +148,10 @@ func writeSyncSummary(writer io.Writer, result inbound.SyncOnceResult) error {
 	return nil
 }
 
-func firstScheduledTime(task domainsync.PlannedTask) time.Time {
-	if !task.StartAt.IsZero() {
-		return task.StartAt
+func formatTaskTime(value time.Time) string {
+	if value.IsZero() {
+		return "-"
 	}
 
-	return task.DueAt
+	return value.Format(time.RFC3339)
 }

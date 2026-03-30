@@ -89,3 +89,41 @@ func TestMapProjectDataTasksRejectsInvalidTime(t *testing.T) {
 		t.Fatal("expected invalid time mapping to fail")
 	}
 }
+
+func TestMapProjectDataTasksAcceptsTickTickOffsetWithoutColon(t *testing.T) {
+	t.Parallel()
+
+	projectData := ticktickadapter.ProjectDataResponse{
+		Project: ticktickadapter.ProjectResponse{
+			ID: "project-1",
+		},
+		Tasks: []ticktickadapter.TaskResponse{
+			{
+				ID:        "task-offset-no-colon",
+				ProjectID: "project-1",
+				Title:     "Calendar task",
+				StartDate: "2026-03-31T12:00:00.000+0000",
+				DueDate:   "2026-03-31T13:30:00.000+0000",
+			},
+		},
+	}
+
+	tasks, err := ticktickadapter.MapProjectDataTasks(projectData)
+	if err != nil {
+		t.Fatalf("expected TickTick offset format to parse, got %v", err)
+	}
+
+	if len(tasks) != 1 {
+		t.Fatalf("expected one task, got %d", len(tasks))
+	}
+
+	expectedStart := time.Date(2026, 3, 31, 12, 0, 0, 0, time.UTC)
+	if !tasks[0].StartAt.Equal(expectedStart) {
+		t.Fatalf("expected start time %s, got %s", expectedStart, tasks[0].StartAt)
+	}
+
+	expectedDue := time.Date(2026, 3, 31, 13, 30, 0, 0, time.UTC)
+	if !tasks[0].DueAt.Equal(expectedDue) {
+		t.Fatalf("expected due time %s, got %s", expectedDue, tasks[0].DueAt)
+	}
+}

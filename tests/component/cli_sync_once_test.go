@@ -60,7 +60,11 @@ func TestCLISyncOnceDryRunPrintsNormalizedTasks(t *testing.T) {
 		t.Fatalf("expected task title in output, got %q", text)
 	}
 
-	if !strings.Contains(text, "2026-03-31T09:00:00+03:00") {
-		t.Fatalf("expected normalized start time in output, got %q", text)
+	if !strings.Contains(text, "start=2026-03-31T09:00:00+03:00") {
+		t.Fatalf("expected explicit start time in output, got %q", text)
+	}
+
+	if !strings.Contains(text, "due=2026-03-31T10:00:00+03:00") {
+		t.Fatalf("expected explicit due time in output, got %q", text)
 	}
 }
