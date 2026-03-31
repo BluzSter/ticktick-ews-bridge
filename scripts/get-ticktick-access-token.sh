@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Optional helper for local development only.
+# You must provide your own TickTick OAuth application credentials.
+
 CLIENT_ID="${TICKTICK_CLIENT_ID:-}"
 CLIENT_SECRET="${TICKTICK_CLIENT_SECRET:-}"
 REDIRECT_URI="${TICKTICK_REDIRECT_URI:-http://127.0.0.1:8080}"
@@ -43,6 +46,9 @@ cat <<EOF
 Usage:
   $0 authorize-url
   $0 exchange <authorization-code>
+
+This helper is optional and intended for local setup only.
+You must supply your own TickTick OAuth app credentials.
 
 Environment:
   TICKTICK_CLIENT_ID

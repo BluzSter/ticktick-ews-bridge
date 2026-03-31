@@ -4,7 +4,7 @@
 
 **Current Scope:** CLI commands for `healthcheck`, `sync once`, and `worker`; TickTick task loading; EWS create/update/delete sync; deterministic relink of unmapped tasks to pre-existing EWS events; SQLite mappings and sync lock; operator runbook.
 
-**Tech Stack:** Go 1.26, hexagonal architecture, TickTick OpenAPI, Exchange EWS SOAP, SQLite, Docker, systemd
+**Tech Stack:** Go 1.26.1, hexagonal architecture, TickTick OpenAPI, Exchange EWS SOAP, SQLite, Docker, systemd
 
 **Documents:**
 - `prd.md`
@@ -19,9 +19,9 @@
 
 - `README.md` is the shortest developer-facing entry point.
 - `docs/general/*.md` owns stable shared context for implemented behavior.
-- `docs/runbook/ticktick-ews-bridge.md` owns operator workflows, deployment, recovery, and troubleshooting.
-- `docs/specs/*.md` stores both historical task specs and future feature designs.
-- `docs/plans/*.md` stores both historical task execution records and future execution plans.
+- `docs/runbook/ticktick-ews-bridge.md` owns advanced operator workflows, deployment, recovery, and troubleshooting.
+- `CHANGELOG.md` owns public release notes.
+- `docs/specs/*.md` and `docs/plans/*.md` are archival engineering records, not primary onboarding material.
 
 ## Service Modes
 
@@ -42,11 +42,15 @@ Implemented behavior:
 - SQLite-backed mapping persistence and sync lock
 - retry wrappers plus worker logs and metrics for `created`, `updated`, `deduplicated`, `deleted`, `skipped`, and `ambiguous`
 
-## Phase History
+## Support Baseline
 
-Implemented historical breakdown:
+- Supported runtime baseline: Go `1.26.1`, local SQLite state, Docker-first packaging, and self-hosted Linux deployment.
+- Bridge mode requires working credentials for both TickTick OpenAPI and Exchange EWS.
+- The project is pre-`1.0`; compatibility between early releases may change when operational feedback requires it.
+- This repository is an unofficial integration and is not vendor-supported by TickTick or Microsoft.
 
-- `Phase 1 Task 1` to `Phase 1 Task 2`: bootstrap and TickTick reader foundation
-- `Phase 2 Task 3` to `Phase 2 Task 4`: EWS create, update, delete, and sync lock
-- `Phase 3 Task 5` to `Phase 3 Task 6`: worker hardening, packaging, and runbook
-- `Phase 4 Task 1` to `Phase 4 Task 2`: deterministic relink, fallback handling, and shared visibility for pre-existing Exchange events
+## Historical Records
+
+- `docs/specs/` contains historical design notes for delivered work.
+- `docs/plans/` contains historical execution plans.
+- These files remain public for maintainers and contributors who want extra implementation context, but they are not required to use or operate the project.
