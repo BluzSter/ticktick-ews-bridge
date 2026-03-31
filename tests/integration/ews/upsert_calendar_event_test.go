@@ -172,6 +172,117 @@ func TestUpsertCalendarEventUpdatesExistingItem(t *testing.T) {
 	}
 }
 
+func TestUpsertCalendarEventParsesGenericUpdatedItemResponse(t *testing.T) {
+	t.Parallel()
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/xml; charset=utf-8")
+		_, _ = w.Write([]byte(`<?xml version="1.0" encoding="utf-8"?>
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"
+               xmlns:t="http://schemas.microsoft.com/exchange/services/2006/types">
+  <soap:Body>
+    <m:UpdateItemResponse xmlns:m="http://schemas.microsoft.com/exchange/services/2006/messages">
+      <m:ResponseMessages>
+        <m:UpdateItemResponseMessage ResponseClass="Success">
+          <m:ResponseCode>NoError</m:ResponseCode>
+          <m:Items>
+            <t:Message>
+              <t:ItemId Id="ews-event-1" ChangeKey="change-key-2"/>
+            </t:Message>
+          </m:Items>
+        </m:UpdateItemResponseMessage>
+      </m:ResponseMessages>
+    </m:UpdateItemResponse>
+  </soap:Body>
+</soap:Envelope>`))
+	}))
+	defer server.Close()
+
+	client, err := ewsadapter.NewClient(ewsadapter.Config{
+		BaseURL:  server.URL,
+		Username: "user",
+		Password: "password",
+		Mailbox:  "user@example.com",
+	})
+	if err != nil {
+		t.Fatalf("expected EWS client to be created, got %v", err)
+	}
+
+	task := domainsync.PlannedTask{
+		ID:      "ticktick-1",
+		Title:   "Prepare roadmap",
+		StartAt: time.Date(2026, 3, 31, 9, 0, 0, 0, time.FixedZone("MSK", 3*60*60)),
+		DueAt:   time.Date(2026, 3, 31, 10, 0, 0, 0, time.FixedZone("MSK", 3*60*60)),
+	}
+
+	ref, err := client.UpsertCalendarEvent(context.Background(), task, &domainsync.CalendarEventRef{
+		EventID:   "ews-event-1",
+		ChangeKey: "change-key-1",
+	})
+	if err != nil {
+		t.Fatalf("expected generic UpdateItem response to parse, got %v", err)
+	}
+
+	if ref.EventID != "ews-event-1" || ref.ChangeKey != "change-key-2" {
+		t.Fatalf("expected updated ref to be parsed, got %+v", ref)
+	}
+}
+
+func TestUpsertCalendarEventReturnsEWSErrorDetails(t *testing.T) {
+	t.Parallel()
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/xml; charset=utf-8")
+		_, _ = w.Write([]byte(`<?xml version="1.0" encoding="utf-8"?>
+<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/">
+  <s:Body>
+    <m:UpdateItemResponse xmlns:m="http://schemas.microsoft.com/exchange/services/2006/messages">
+      <m:ResponseMessages>
+        <m:UpdateItemResponseMessage ResponseClass="Error">
+          <m:MessageText>The specified object was not found in the store.</m:MessageText>
+          <m:ResponseCode>ErrorItemNotFound</m:ResponseCode>
+        </m:UpdateItemResponseMessage>
+      </m:ResponseMessages>
+    </m:UpdateItemResponse>
+  </s:Body>
+</s:Envelope>`))
+	}))
+	defer server.Close()
+
+	client, err := ewsadapter.NewClient(ewsadapter.Config{
+		BaseURL:  server.URL,
+		Username: "user",
+		Password: "password",
+		Mailbox:  "user@example.com",
+	})
+	if err != nil {
+		t.Fatalf("expected EWS client to be created, got %v", err)
+	}
+
+	task := domainsync.PlannedTask{
+		ID:      "ticktick-1",
+		Title:   "Prepare roadmap",
+		StartAt: time.Date(2026, 3, 31, 9, 0, 0, 0, time.FixedZone("MSK", 3*60*60)),
+		DueAt:   time.Date(2026, 3, 31, 10, 0, 0, 0, time.FixedZone("MSK", 3*60*60)),
+	}
+
+	_, err = client.UpsertCalendarEvent(context.Background(), task, &domainsync.CalendarEventRef{
+		EventID:   "missing-event",
+		ChangeKey: "stale-change-key",
+	})
+	if err == nil {
+		t.Fatal("expected EWS error details to be returned")
+	}
+
+	if !strings.Contains(err.Error(), "ResponseClass=Error") {
+		t.Fatalf("expected response class in error, got %v", err)
+	}
+
+	if !strings.Contains(err.Error(), "ErrorItemNotFound") {
+		t.Fatalf("expected response code in error, got %v", err)
+	}
+}
+
 func TestCancelCalendarEventDeletesExistingItem(t *testing.T) {
 	t.Parallel()
 

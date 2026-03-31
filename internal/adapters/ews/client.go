@@ -252,22 +252,6 @@ type fieldURINode struct {
 	FieldURI string `xml:"FieldURI,attr"`
 }
 
-type itemIDEnvelope struct {
-	Body struct {
-		Response struct {
-			ResponseMessages struct {
-				Message struct {
-					Items struct {
-						CalendarItem struct {
-							ItemID itemIDNode `xml:"ItemId"`
-						} `xml:"CalendarItem"`
-					} `xml:"Items"`
-				} `xml:",any"`
-			} `xml:"ResponseMessages"`
-		} `xml:",any"`
-	} `xml:"Body"`
-}
-
 func newGetFolderEnvelope(mailbox string) soapEnvelope {
 	return soapEnvelope{
 		S: "http://schemas.xmlsoap.org/soap/envelope/",
@@ -371,13 +355,30 @@ func newUpdateItemEnvelope(task domainsync.PlannedTask, existing domainsync.Cale
 }
 
 func parseItemID(responseBody []byte) (domainsync.CalendarEventRef, error) {
-	var envelope itemIDEnvelope
-	if err := xml.Unmarshal(responseBody, &envelope); err != nil {
+	itemID, fault, err := parseUpsertResponse(responseBody)
+	if err != nil {
 		return domainsync.CalendarEventRef{}, err
 	}
 
-	itemID := envelope.Body.Response.ResponseMessages.Message.Items.CalendarItem.ItemID
+	if strings.TrimSpace(fault.ResponseClass) != "" && fault.ResponseClass != "Success" {
+		return domainsync.CalendarEventRef{}, fmt.Errorf(
+			"ews response failed: ResponseClass=%s ResponseCode=%s MessageText=%s",
+			fault.ResponseClass,
+			strings.TrimSpace(fault.ResponseCode),
+			strings.TrimSpace(fault.MessageText),
+		)
+	}
+
 	if strings.TrimSpace(itemID.ID) == "" {
+		if strings.TrimSpace(fault.ResponseClass) != "" || strings.TrimSpace(fault.ResponseCode) != "" || strings.TrimSpace(fault.MessageText) != "" {
+			return domainsync.CalendarEventRef{}, fmt.Errorf(
+				"ews response did not contain item id: ResponseClass=%s ResponseCode=%s MessageText=%s",
+				strings.TrimSpace(fault.ResponseClass),
+				strings.TrimSpace(fault.ResponseCode),
+				strings.TrimSpace(fault.MessageText),
+			)
+		}
+
 		return domainsync.CalendarEventRef{}, fmt.Errorf("ews response did not contain item id")
 	}
 
@@ -385,6 +386,67 @@ func parseItemID(responseBody []byte) (domainsync.CalendarEventRef, error) {
 		EventID:   itemID.ID,
 		ChangeKey: itemID.ChangeKey,
 	}, nil
+}
+
+type upsertResponseFault struct {
+	ResponseClass string
+	ResponseCode  string
+	MessageText   string
+}
+
+func parseUpsertResponse(responseBody []byte) (itemIDNode, upsertResponseFault, error) {
+	decoder := xml.NewDecoder(bytes.NewReader(responseBody))
+
+	var (
+		itemID itemIDNode
+		fault  upsertResponseFault
+	)
+
+	for {
+		token, err := decoder.Token()
+		if err != nil {
+			if err == io.EOF {
+				return itemID, fault, nil
+			}
+			return itemIDNode{}, upsertResponseFault{}, err
+		}
+
+		start, ok := token.(xml.StartElement)
+		if !ok {
+			continue
+		}
+
+		switch start.Name.Local {
+		case "CreateItemResponseMessage", "UpdateItemResponseMessage":
+			for _, attr := range start.Attr {
+				if attr.Name.Local == "ResponseClass" {
+					fault.ResponseClass = strings.TrimSpace(attr.Value)
+					break
+				}
+			}
+		case "ResponseCode":
+			var responseCode string
+			if err := decoder.DecodeElement(&responseCode, &start); err != nil {
+				return itemIDNode{}, upsertResponseFault{}, err
+			}
+			fault.ResponseCode = strings.TrimSpace(responseCode)
+		case "MessageText":
+			var messageText string
+			if err := decoder.DecodeElement(&messageText, &start); err != nil {
+				return itemIDNode{}, upsertResponseFault{}, err
+			}
+			fault.MessageText = strings.TrimSpace(messageText)
+		case "ItemId":
+			for _, attr := range start.Attr {
+				switch attr.Name.Local {
+				case "Id":
+					itemID.ID = strings.TrimSpace(attr.Value)
+				case "ChangeKey":
+					itemID.ChangeKey = strings.TrimSpace(attr.Value)
+				}
+			}
+		}
+	}
 }
 
 func eventWindow(task domainsync.PlannedTask) (time.Time, time.Time) {
