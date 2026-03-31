@@ -1,5 +1,7 @@
 # TickTick EWS Bridge Runbook
 
+This runbook is for operators who already know the project basics. Start with `README.md` for installation, scope, and contributor-facing links.
+
 ## Purpose
 
 `ticktick-ews-bridge` synchronizes scheduled TickTick tasks into Exchange on-prem calendar events through EWS.
@@ -130,7 +132,7 @@ docker run -d \
 
 ## systemd Deployment
 
-Use [ticktick-ews-bridge.service](../../deploy/systemd/ticktick-ews-bridge.service) and store env vars in `/etc/ticktick-ews-bridge.env`.
+Use the example unit file [ticktick-ews-bridge.service](../../deploy/systemd/ticktick-ews-bridge.service) and store env vars in `/etc/ticktick-ews-bridge.env`.
 
 Install:
 

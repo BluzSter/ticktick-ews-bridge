@@ -1,46 +1,55 @@
 # ticktick-ews-bridge
 
-`ticktick-ews-bridge` is a one-way bridge from scheduled TickTick tasks to Exchange calendar events over EWS.
+`ticktick-ews-bridge` is a small Go service that mirrors scheduled TickTick tasks into Microsoft Exchange calendar events over EWS.
 
-The current implementation supports:
+It supports:
 
 - strict `healthcheck` against both TickTick and EWS
 - `sync once` dry-run when only TickTick is configured
-- end-to-end create, update, and delete sync when EWS is configured
-- deterministic relink of tasks without active mappings to pre-existing EWS meetings when there is exactly one strong candidate
-- explicit `ambiguous` handling when more than one strong candidate exists
-- SQLite-backed task-to-event mappings and sync lock
-- `worker` mode with periodic sync, retries, structured cycle logs, and in-memory outcome counters
+- create, update, delete, deterministic relink, and repair behavior in bridge mode
+- SQLite-backed mapping persistence and sync locking
+- `worker` mode with periodic sync, retries, and structured logs
 
-## Documentation Map
+This repository is an unofficial integration. It is not affiliated with, endorsed by, or supported by TickTick or Microsoft.
 
-- General project docs: [docs/general/index.md](docs/general/index.md)
-- Operator procedures: [docs/runbook/ticktick-ews-bridge.md](docs/runbook/ticktick-ews-bridge.md)
-- Delivery breakdown through phase 4: [docs/plans/phase-1-task-1-plan.md](docs/plans/phase-1-task-1-plan.md) through [docs/plans/phase-4-task-2-plan.md](docs/plans/phase-4-task-2-plan.md)
-- Phase 4 implementation notes: [docs/specs/phase-4-task-1-spec.md](docs/specs/phase-4-task-1-spec.md), [docs/specs/phase-4-task-2-spec.md](docs/specs/phase-4-task-2-spec.md)
+## Scope
+
+In scope:
+
+- one-way `TickTick -> EWS` synchronization
+- scheduled TickTick tasks only
+- local CLI and worker runtime
+- SQLite local state for mappings and sync locking
+
+Out of scope:
+
+- bidirectional sync
+- unscheduled tasks
+- fuzzy auto-resolution for ambiguous existing Exchange meetings
+- hosted control plane or web UI
 
 ## Quick Start
 
-1. Copy the env template.
+1. Copy the environment template.
 
 ```bash
 cp .env.example .env.local
 ```
 
-2. Edit `.env.local`.
+2. Fill in the required values.
 
-Minimum for meaningful dry-run:
+Dry-run requires:
 
 - `BRIDGE_SQLITE_PATH`
 - `BRIDGE_TICKTICK_ACCESS_TOKEN`
 
-Add the full EWS block for bridge mode:
+Bridge mode additionally requires:
 
 - `BRIDGE_EWS_BASE_URL`
 - `BRIDGE_EWS_USERNAME`
 - `BRIDGE_EWS_PASSWORD`
 - `BRIDGE_EWS_MAILBOX`
-- `BRIDGE_EWS_DOMAIN` only if Exchange requires `DOMAIN\\username`
+- `BRIDGE_EWS_DOMAIN` only when Exchange requires `DOMAIN\\username`
 
 3. Run one sync cycle.
 
@@ -51,16 +60,16 @@ Add the full EWS block for bridge mode:
 Expected dry-run output:
 
 - `sync completed`
-- one line per scheduled TickTick task in the format `<task-id> | <title> | start=<time-or-> | due=<time-or-> | <description>`
+- one line per scheduled TickTick task
 - `summary created=0 updated=0 deduplicated=0 deleted=0 skipped=0 ambiguous=0`
 
 Expected bridge-mode output:
 
 - the same planned-task lines
-- additional `created`, `updated`, `deduplicated`, `deleted`, or `ambiguous` lines for EWS decisions
-- a summary line such as `summary created=0 updated=0 deduplicated=1 deleted=0 skipped=0 ambiguous=0`
+- `created`, `updated`, `deduplicated`, `deleted`, or `ambiguous` event lines when EWS is configured
+- a summary line with the final counters
 
-## Direct Commands
+## Commands
 
 `healthcheck`:
 
@@ -71,11 +80,8 @@ set +a
 go run ./cmd/bridge healthcheck
 ```
 
-Behavior:
-
-- requires `BRIDGE_TICKTICK_ACCESS_TOKEN`
-- requires `BRIDGE_EWS_BASE_URL`, `BRIDGE_EWS_USERNAME`, `BRIDGE_EWS_PASSWORD`, and `BRIDGE_EWS_MAILBOX`
-- performs real read-only connectivity checks against TickTick and EWS
+- requires full TickTick and EWS configuration
+- performs read-only connectivity checks
 - prints `ok` on success
 
 `sync once`:
@@ -87,10 +93,8 @@ set +a
 go run ./cmd/bridge sync once
 ```
 
-Behavior:
-
-- with TickTick only: reads planned tasks and prints normalized dry-run output
-- with TickTick + EWS: creates, updates, relinks, repairs missing mapped events, or skips Exchange events and persists mappings in `BRIDGE_SQLITE_PATH`
+- with TickTick only: prints normalized dry-run output
+- with TickTick and EWS: mutates Exchange and persists mappings in `BRIDGE_SQLITE_PATH`
 
 `worker`:
 
@@ -101,10 +105,44 @@ set +a
 go run ./cmd/bridge worker
 ```
 
-Behavior:
-
 - runs one sync cycle immediately
-- repeats every `BRIDGE_SYNC_INTERVAL`, which defaults to `5m`
-- emits structured logs for completed and failed cycles, including `deduplicated` and `ambiguous` counts
+- repeats every `BRIDGE_SYNC_INTERVAL` (default `5m`)
+- emits structured logs for completed and failed cycles
 
-Deployment details, recovery steps, and troubleshooting commands are in [docs/runbook/ticktick-ews-bridge.md](docs/runbook/ticktick-ews-bridge.md).
+## Development
+
+Requirements:
+
+- Go `1.26.1`
+- Linux or macOS development environment
+- TickTick OpenAPI credentials
+- Exchange/EWS access for bridge mode verification
+
+Run the full test suite:
+
+```bash
+go test ./...
+```
+
+## Deployment
+
+- `Dockerfile` is the primary container packaging path.
+- `deploy/systemd/ticktick-ews-bridge.service` is an example `systemd` unit for self-hosted Linux deployments.
+- `docs/runbook/ticktick-ews-bridge.md` is the advanced operator runbook for deployment, troubleshooting, and recovery.
+
+## Documentation
+
+- [docs/general/index.md](docs/general/index.md): architecture, domain, constraints, and project background
+- [docs/runbook/ticktick-ews-bridge.md](docs/runbook/ticktick-ews-bridge.md): operator and deployment procedures
+- [CHANGELOG.md](CHANGELOG.md): release notes and initial OSS release scope
+- [CONTRIBUTING.md](CONTRIBUTING.md): contribution workflow
+- [SECURITY.md](SECURITY.md): security reporting process
+
+Historical engineering records remain under `docs/specs/` and `docs/plans/`, but they are not required for onboarding or day-to-day use.
+
+## Known Limitations
+
+- The service depends on local SQLite state for idempotent update and delete behavior.
+- `healthcheck` is intentionally stricter than dry-run sync and requires full EWS configuration.
+- Ambiguous pre-existing Exchange matches are reported and skipped; the bridge does not auto-resolve them.
+- The project is pre-`1.0` and does not yet promise stable integration contracts.

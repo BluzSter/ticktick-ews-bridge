@@ -1,4 +1,9 @@
 .worktrees/
 .data/
-.env.local
+.env*
+!.env.example
+*.db
+*.sqlite
+*.sqlite3
+*.log
 .DS_Store
