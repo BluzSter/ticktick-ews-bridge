@@ -14,7 +14,8 @@ Behavior:
 - scheduled task without an active mapping and one strong Exchange candidate -> relink and update that existing EWS event
 - scheduled task without an active mapping and multiple strong Exchange candidates -> report `ambiguous` and skip mutation for that task
 - removed or unscheduled TickTick task -> delete the mapped EWS event
-- repeated unchanged sync -> skip without duplicates
+- repeated unchanged sync -> verify the mapped EWS event still exists, then skip without duplicates
+- unchanged mapped task with a missing EWS event -> repair through relink-or-create instead of blindly skipping
 
 For shared product and architecture context, see `docs/general/index.md`.
 
@@ -50,6 +51,7 @@ Bridge mode:
 - configure both TickTick and EWS variables
 - run `bridge sync once`
 - verify created, updated, deduplicated, deleted, skipped, and ambiguous summary lines
+- note that an unchanged mapped task may still produce `created` or `deduplicated` if its mapped EWS event was removed outside the bridge
 
 Worker mode:
 - run `bridge worker`
@@ -180,6 +182,11 @@ Unexpected duplicate events:
 - check whether the SQLite database was deleted or replaced
 - check whether the pre-existing Exchange meeting still matches TickTick strongly enough on `title + start + due` or `title + start + description`
 - if the meeting was edited manually so that no strong match exists, manual cleanup or manual alignment may still be required before rerunning
+
+Mapped task is skipped but no longer exists in EWS:
+- this should no longer happen on the current implementation because unchanged mappings are verified against EWS before skip
+- if it still happens, verify the service is running the latest build and rerun `sync once`
+- if the problem persists, inspect the mapping row in SQLite and the EWS event id used by that row
 
 Ambiguous relink result:
 - inspect the printed `ambiguous task_id=...` line and the final `ambiguous=<n>` summary counter

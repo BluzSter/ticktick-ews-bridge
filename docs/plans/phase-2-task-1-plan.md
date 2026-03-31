@@ -11,7 +11,8 @@
 - Create: `internal/domain/sync/mapping.go`
 - Create: `internal/application/ports/outbound/ews/upsert_calendar_event.go`
 - Create: `internal/application/ports/outbound/state/mapping_store.go`
-- Create: `internal/application/usecase/syncplannedtasks/service.go`
+- Create: `internal/application/usecase/synconce/service.go`
+- Create: `internal/application/usecase/reconcileplannedtask/service.go`
 - Create: `internal/adapters/ews/client.go`
 - Create: `internal/adapters/ews/upsert_calendar_event.go`
 - Create: `internal/adapters/store/sqlite_mapping_store.go`

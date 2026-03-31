@@ -21,7 +21,8 @@ Create Exchange calendar events for new scheduled TickTick tasks and persist tas
 - `internal/domain/sync/mapping.go`
 - `internal/application/ports/outbound/ews/upsert_calendar_event.go`
 - `internal/application/ports/outbound/state/mapping_store.go`
-- `internal/application/usecase/syncplannedtasks/service.go`
+- `internal/application/usecase/synconce/service.go`
+- `internal/application/usecase/reconcileplannedtask/service.go`
 - `internal/adapters/ews/client.go`
 - `internal/adapters/store/sqlite_mapping_store.go`
 - `tests/integration/ews/upsert_calendar_event_test.go`

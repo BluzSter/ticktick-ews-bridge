@@ -12,7 +12,8 @@
 - Create: `internal/application/ports/outbound/state/sync_lock.go`
 - Create: `internal/adapters/ews/cancel_calendar_event.go`
 - Create: `internal/adapters/store/sqlite_sync_lock.go`
-- Modify: `internal/application/usecase/syncplannedtasks/service.go`
+- Modify: `internal/application/usecase/synconce/service.go`
+- Modify: `internal/application/usecase/reconcileplannedtask/service.go`
 - Modify: `internal/adapters/store/sqlite_mapping_store.go`
 - Test: `tests/unit/sync/checksum_test.go`
 - Test: `tests/integration/store/sqlite_mapping_store_test.go`

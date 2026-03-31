@@ -90,7 +90,7 @@ go run ./cmd/bridge sync once
 Behavior:
 
 - with TickTick only: reads planned tasks and prints normalized dry-run output
-- with TickTick + EWS: creates, updates, relinks, or skips Exchange events and persists mappings in `BRIDGE_SQLITE_PATH`
+- with TickTick + EWS: creates, updates, relinks, repairs missing mapped events, or skips Exchange events and persists mappings in `BRIDGE_SQLITE_PATH`
 
 `worker`:
 

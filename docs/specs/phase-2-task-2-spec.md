@@ -22,7 +22,8 @@ Keep mapped Exchange events in sync with TickTick changes and prevent overlappin
 - `internal/application/ports/outbound/state/sync_lock.go`
 - `internal/adapters/ews/cancel_calendar_event.go`
 - `internal/adapters/store/sqlite_sync_lock.go`
-- `internal/application/usecase/syncplannedtasks/service.go`
+- `internal/application/usecase/synconce/service.go`
+- `internal/application/usecase/reconcileplannedtask/service.go`
 - `tests/unit/sync/checksum_test.go`
 - `tests/integration/store/sqlite_sync_lock_test.go`
 - `tests/component/cli_sync_once_test.go`
