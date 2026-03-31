@@ -1,6 +1,7 @@
 package component
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"net/http"
@@ -11,6 +12,10 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
+
+	storeadapter "github.com/bluzter/ticktick-ews-bridge/internal/adapters/store"
+	domainsync "github.com/bluzter/ticktick-ews-bridge/internal/domain/sync"
 )
 
 func TestCLISyncOnceDryRunPrintsNormalizedTasks(t *testing.T) {
@@ -81,6 +86,7 @@ func TestCLISyncOnceCreatesEWSCalendarEventAndSkipsOnRerun(t *testing.T) {
 	var (
 		mu             sync.Mutex
 		createRequests int
+		getRequests    int
 	)
 
 	ewsServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -89,21 +95,39 @@ func TestCLISyncOnceCreatesEWSCalendarEventAndSkipsOnRerun(t *testing.T) {
 			t.Fatalf("expected EWS request body to be readable, got %v", err)
 		}
 
-		mu.Lock()
-		createRequests++
-		mu.Unlock()
-
 		body := string(bodyBytes)
-		if !strings.Contains(body, "CreateItem") {
-			t.Fatalf("expected CreateItem SOAP request, got %q", body)
-		}
-
-		if !strings.Contains(body, "Prepare roadmap") {
-			t.Fatalf("expected TickTick task title in SOAP request, got %q", body)
-		}
-
 		w.Header().Set("Content-Type", "text/xml; charset=utf-8")
-		_, _ = fmt.Fprint(w, `<?xml version="1.0" encoding="utf-8"?>
+		switch {
+		case strings.Contains(body, "FindItem"):
+			_, _ = fmt.Fprint(w, emptyFindItemResponseXML())
+		case strings.Contains(body, "GetItem"):
+			mu.Lock()
+			getRequests++
+			mu.Unlock()
+			_, _ = fmt.Fprint(w, `<?xml version="1.0" encoding="utf-8"?>
+<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/">
+  <s:Body>
+    <m:GetItemResponse xmlns:m="http://schemas.microsoft.com/exchange/services/2006/messages">
+      <m:ResponseMessages>
+        <m:GetItemResponseMessage ResponseClass="Success">
+          <m:Items>
+            <t:CalendarItem xmlns:t="http://schemas.microsoft.com/exchange/services/2006/types">
+              <t:ItemId Id="ews-event-1" ChangeKey="change-key-1"/>
+            </t:CalendarItem>
+          </m:Items>
+        </m:GetItemResponseMessage>
+      </m:ResponseMessages>
+    </m:GetItemResponse>
+  </s:Body>
+</s:Envelope>`)
+		case strings.Contains(body, "CreateItem"):
+			mu.Lock()
+			createRequests++
+			mu.Unlock()
+			if !strings.Contains(body, "Prepare roadmap") {
+				t.Fatalf("expected TickTick task title in SOAP request, got %q", body)
+			}
+			_, _ = fmt.Fprint(w, `<?xml version="1.0" encoding="utf-8"?>
 <s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/">
   <s:Body>
     <m:CreateItemResponse xmlns:m="http://schemas.microsoft.com/exchange/services/2006/messages">
@@ -119,6 +143,9 @@ func TestCLISyncOnceCreatesEWSCalendarEventAndSkipsOnRerun(t *testing.T) {
     </m:CreateItemResponse>
   </s:Body>
 </s:Envelope>`)
+		default:
+			t.Fatalf("unexpected EWS request %q", body)
+		}
 	}))
 	defer ewsServer.Close()
 
@@ -163,6 +190,10 @@ func TestCLISyncOnceCreatesEWSCalendarEventAndSkipsOnRerun(t *testing.T) {
 	if createRequests != 1 {
 		t.Fatalf("expected exactly one EWS create request across reruns, got %d", createRequests)
 	}
+
+	if getRequests != 1 {
+		t.Fatalf("expected exactly one EWS get-item request across reruns, got %d", getRequests)
+	}
 }
 
 func TestCLISyncOnceUpdatesExistingEWSCalendarEventWhenTaskChanges(t *testing.T) {
@@ -175,6 +206,7 @@ func TestCLISyncOnceUpdatesExistingEWSCalendarEventWhenTaskChanges(t *testing.T)
 		mu             sync.Mutex
 		createRequests int
 		updateRequests int
+		getRequests    int
 	)
 
 	ewsServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -189,6 +221,26 @@ func TestCLISyncOnceUpdatesExistingEWSCalendarEventWhenTaskChanges(t *testing.T)
 
 		w.Header().Set("Content-Type", "text/xml; charset=utf-8")
 		switch {
+		case strings.Contains(body, "FindItem"):
+			_, _ = fmt.Fprint(w, emptyFindItemResponseXML())
+		case strings.Contains(body, "GetItem"):
+			getRequests++
+			_, _ = fmt.Fprint(w, `<?xml version="1.0" encoding="utf-8"?>
+<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/">
+  <s:Body>
+    <m:GetItemResponse xmlns:m="http://schemas.microsoft.com/exchange/services/2006/messages">
+      <m:ResponseMessages>
+        <m:GetItemResponseMessage ResponseClass="Success">
+          <m:Items>
+            <t:CalendarItem xmlns:t="http://schemas.microsoft.com/exchange/services/2006/types">
+              <t:ItemId Id="ews-event-1" ChangeKey="change-key-2"/>
+            </t:CalendarItem>
+          </m:Items>
+        </m:GetItemResponseMessage>
+      </m:ResponseMessages>
+    </m:GetItemResponse>
+  </s:Body>
+</s:Envelope>`)
 		case strings.Contains(body, "CreateItem"):
 			createRequests++
 			_, _ = fmt.Fprint(w, `<?xml version="1.0" encoding="utf-8"?>
@@ -287,6 +339,10 @@ func TestCLISyncOnceUpdatesExistingEWSCalendarEventWhenTaskChanges(t *testing.T)
 	if updateRequests != 1 {
 		t.Fatalf("expected exactly one EWS update request, got %d", updateRequests)
 	}
+
+	if getRequests != 1 {
+		t.Fatalf("expected exactly one EWS get-item request on unchanged rerun, got %d", getRequests)
+	}
 }
 
 func TestCLISyncOnceDeletesMappedEWSCalendarEventWhenTaskDisappears(t *testing.T) {
@@ -313,6 +369,8 @@ func TestCLISyncOnceDeletesMappedEWSCalendarEventWhenTaskDisappears(t *testing.T
 
 		w.Header().Set("Content-Type", "text/xml; charset=utf-8")
 		switch {
+		case strings.Contains(body, "FindItem"):
+			_, _ = fmt.Fprint(w, emptyFindItemResponseXML())
 		case strings.Contains(body, "CreateItem"):
 			createRequests++
 			_, _ = fmt.Fprint(w, `<?xml version="1.0" encoding="utf-8"?>
@@ -386,6 +444,367 @@ func TestCLISyncOnceDeletesMappedEWSCalendarEventWhenTaskDisappears(t *testing.T
 
 	if deleteRequests != 1 {
 		t.Fatalf("expected exactly one EWS delete request, got %d", deleteRequests)
+	}
+}
+
+func TestCLISyncOnceRelinksUnmappedTaskAgainstExistingEWSCalendarEvent(t *testing.T) {
+	t.Parallel()
+
+	root := repoRoot(t)
+	tickTickServer := newTickTickFixtureServer(t, root)
+	sqlitePath := filepath.Join(t.TempDir(), "bridge.db")
+
+	seedExistingMapping(t, sqlitePath, domainsync.Mapping{
+		TickTickTaskID: "task-existing",
+		EWSEventID:     "ews-existing",
+		EWSChangeKey:   "change-key-existing",
+		ProjectID:      "project-1",
+		Checksum:       "checksum-existing",
+		LastSeenAt:     time.Date(2026, 3, 30, 10, 0, 0, 0, time.UTC),
+		CreatedAt:      time.Date(2026, 3, 30, 10, 0, 0, 0, time.UTC),
+		UpdatedAt:      time.Date(2026, 3, 30, 10, 0, 0, 0, time.UTC),
+	})
+
+	var (
+		mu           sync.Mutex
+		findRequests int
+		updateCalls  int
+		createCalls  int
+		deleteCalls  int
+	)
+
+	ewsServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		bodyBytes, err := ioReadAll(r.Body)
+		if err != nil {
+			t.Fatalf("expected EWS request body to be readable, got %v", err)
+		}
+
+		body := string(bodyBytes)
+		mu.Lock()
+		defer mu.Unlock()
+
+		w.Header().Set("Content-Type", "text/xml; charset=utf-8")
+		switch {
+		case strings.Contains(body, "FindItem"):
+			findRequests++
+			_, _ = fmt.Fprint(w, `<?xml version="1.0" encoding="utf-8"?>
+<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/">
+  <s:Body>
+    <m:FindItemResponse xmlns:m="http://schemas.microsoft.com/exchange/services/2006/messages">
+      <m:ResponseMessages>
+        <m:FindItemResponseMessage ResponseClass="Success">
+          <m:RootFolder TotalItemsInView="1" IncludesLastItemInRange="true">
+            <t:Items xmlns:t="http://schemas.microsoft.com/exchange/services/2006/types">
+              <t:CalendarItem>
+                <t:ItemId Id="ews-event-1" ChangeKey="change-key-1"/>
+                <t:Subject>Prepare roadmap</t:Subject>
+                <t:Body BodyType="Text">Draft Q2 milestones</t:Body>
+                <t:Start>2026-03-31T09:00:00+03:00</t:Start>
+                <t:End>2026-03-31T10:00:00+03:00</t:End>
+              </t:CalendarItem>
+            </t:Items>
+          </m:RootFolder>
+        </m:FindItemResponseMessage>
+      </m:ResponseMessages>
+    </m:FindItemResponse>
+  </s:Body>
+</s:Envelope>`)
+		case strings.Contains(body, "UpdateItem"):
+			updateCalls++
+			if !strings.Contains(body, "Prepare roadmap") {
+				t.Fatalf("expected relink update request to contain task title, got %q", body)
+			}
+			_, _ = fmt.Fprint(w, `<?xml version="1.0" encoding="utf-8"?>
+<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/">
+  <s:Body>
+    <m:UpdateItemResponse xmlns:m="http://schemas.microsoft.com/exchange/services/2006/messages">
+      <m:ResponseMessages>
+        <m:UpdateItemResponseMessage ResponseClass="Success">
+          <m:Items>
+            <t:CalendarItem xmlns:t="http://schemas.microsoft.com/exchange/services/2006/types">
+              <t:ItemId Id="ews-event-1" ChangeKey="change-key-2"/>
+            </t:CalendarItem>
+          </m:Items>
+        </m:UpdateItemResponseMessage>
+      </m:ResponseMessages>
+    </m:UpdateItemResponse>
+  </s:Body>
+</s:Envelope>`)
+		case strings.Contains(body, "CreateItem"):
+			createCalls++
+			t.Fatalf("expected relink path to avoid CreateItem, got %q", body)
+		case strings.Contains(body, "DeleteItem"):
+			deleteCalls++
+			_, _ = fmt.Fprint(w, `<?xml version="1.0" encoding="utf-8"?>
+<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/">
+  <s:Body>
+    <m:DeleteItemResponse xmlns:m="http://schemas.microsoft.com/exchange/services/2006/messages">
+      <m:ResponseMessages>
+        <m:DeleteItemResponseMessage ResponseClass="Success"/>
+      </m:ResponseMessages>
+    </m:DeleteItemResponse>
+  </s:Body>
+</s:Envelope>`)
+		default:
+			t.Fatalf("unexpected EWS request %q", body)
+		}
+	}))
+	defer ewsServer.Close()
+
+	output := runSyncOnce(t, root, syncOnceEnv{
+		sqlitePath:          sqlitePath,
+		tickTickBaseURL:     tickTickServer.URL,
+		tickTickAccessToken: "token-123",
+		ewsBaseURL:          ewsServer.URL,
+		ewsUsername:         "user",
+		ewsPassword:         "password",
+		ewsDomain:           "DOMAIN",
+		ewsMailbox:          "user@example.com",
+	})
+
+	if !strings.Contains(output, "deduplicated=1") {
+		t.Fatalf("expected relink run to report one deduplicated event, got %q", output)
+	}
+
+	mu.Lock()
+	defer mu.Unlock()
+	if findRequests != 1 {
+		t.Fatalf("expected exactly one FindItem request, got %d", findRequests)
+	}
+
+	if updateCalls != 1 {
+		t.Fatalf("expected exactly one UpdateItem request, got %d", updateCalls)
+	}
+
+	if createCalls != 0 {
+		t.Fatalf("expected no CreateItem requests, got %d", createCalls)
+	}
+
+	if deleteCalls != 1 {
+		t.Fatalf("expected stale seeded mapping to be deleted once, got %d", deleteCalls)
+	}
+}
+
+func TestCLISyncOnceReportsAmbiguousCounterWhenMultipleStrongCandidatesExist(t *testing.T) {
+	t.Parallel()
+
+	root := repoRoot(t)
+	tickTickServer := newTickTickFixtureServer(t, root)
+	sqlitePath := filepath.Join(t.TempDir(), "bridge.db")
+
+	var (
+		mu           sync.Mutex
+		findRequests int
+		createCalls  int
+		updateCalls  int
+	)
+
+	ewsServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		bodyBytes, err := ioReadAll(r.Body)
+		if err != nil {
+			t.Fatalf("expected EWS request body to be readable, got %v", err)
+		}
+
+		body := string(bodyBytes)
+		mu.Lock()
+		defer mu.Unlock()
+
+		w.Header().Set("Content-Type", "text/xml; charset=utf-8")
+		switch {
+		case strings.Contains(body, "FindItem"):
+			findRequests++
+			_, _ = fmt.Fprint(w, `<?xml version="1.0" encoding="utf-8"?>
+<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/">
+  <s:Body>
+    <m:FindItemResponse xmlns:m="http://schemas.microsoft.com/exchange/services/2006/messages">
+      <m:ResponseMessages>
+        <m:FindItemResponseMessage ResponseClass="Success">
+          <m:RootFolder TotalItemsInView="2" IncludesLastItemInRange="true">
+            <t:Items xmlns:t="http://schemas.microsoft.com/exchange/services/2006/types">
+              <t:CalendarItem>
+                <t:ItemId Id="ews-event-1" ChangeKey="change-key-1"/>
+                <t:Subject>Prepare roadmap</t:Subject>
+                <t:Body BodyType="Text">Draft Q2 milestones</t:Body>
+                <t:Start>2026-03-31T09:00:00+03:00</t:Start>
+                <t:End>2026-03-31T10:00:00+03:00</t:End>
+              </t:CalendarItem>
+              <t:CalendarItem>
+                <t:ItemId Id="ews-event-2" ChangeKey="change-key-2"/>
+                <t:Subject>Prepare roadmap</t:Subject>
+                <t:Body BodyType="Text">Draft Q2 milestones</t:Body>
+                <t:Start>2026-03-31T09:00:00+03:00</t:Start>
+                <t:End>2026-03-31T10:00:00+03:00</t:End>
+              </t:CalendarItem>
+            </t:Items>
+          </m:RootFolder>
+        </m:FindItemResponseMessage>
+      </m:ResponseMessages>
+    </m:FindItemResponse>
+  </s:Body>
+</s:Envelope>`)
+		case strings.Contains(body, "CreateItem"):
+			createCalls++
+			t.Fatalf("expected ambiguous result to skip create, got %q", body)
+		case strings.Contains(body, "UpdateItem"):
+			updateCalls++
+			t.Fatalf("expected ambiguous result to skip update, got %q", body)
+		default:
+			t.Fatalf("unexpected EWS request %q", body)
+		}
+	}))
+	defer ewsServer.Close()
+
+	output := runSyncOnce(t, root, syncOnceEnv{
+		sqlitePath:          sqlitePath,
+		tickTickBaseURL:     tickTickServer.URL,
+		tickTickAccessToken: "token-123",
+		ewsBaseURL:          ewsServer.URL,
+		ewsUsername:         "user",
+		ewsPassword:         "password",
+		ewsDomain:           "DOMAIN",
+		ewsMailbox:          "user@example.com",
+	})
+
+	if !strings.Contains(output, "ambiguous=1") {
+		t.Fatalf("expected summary to report one ambiguous task, got %q", output)
+	}
+
+	mu.Lock()
+	defer mu.Unlock()
+	if findRequests != 1 {
+		t.Fatalf("expected candidate lookup to run once, got %d", findRequests)
+	}
+
+	if createCalls != 0 || updateCalls != 0 {
+		t.Fatalf("expected ambiguous flow to avoid create and update, got create=%d update=%d", createCalls, updateCalls)
+	}
+}
+
+func TestCLISyncOnceRelinkRefreshesEventRefBeforeRetryingUpdate(t *testing.T) {
+	t.Parallel()
+
+	root := repoRoot(t)
+	tickTickServer := newTickTickFixtureServer(t, root)
+	sqlitePath := filepath.Join(t.TempDir(), "bridge.db")
+
+	var (
+		mu       sync.Mutex
+		requests []string
+	)
+
+	ewsServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		bodyBytes, err := ioReadAll(r.Body)
+		if err != nil {
+			t.Fatalf("expected EWS request body to be readable, got %v", err)
+		}
+
+		body := string(bodyBytes)
+		mu.Lock()
+		requests = append(requests, body)
+		reqNum := len(requests)
+		mu.Unlock()
+
+		w.Header().Set("Content-Type", "text/xml; charset=utf-8")
+		switch {
+		case strings.Contains(body, "FindItem"):
+			_, _ = fmt.Fprint(w, `<?xml version="1.0" encoding="utf-8"?>
+<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/">
+  <s:Body>
+    <m:FindItemResponse xmlns:m="http://schemas.microsoft.com/exchange/services/2006/messages">
+      <m:ResponseMessages>
+        <m:FindItemResponseMessage ResponseClass="Success">
+          <m:RootFolder TotalItemsInView="1" IncludesLastItemInRange="true">
+            <t:Items xmlns:t="http://schemas.microsoft.com/exchange/services/2006/types">
+              <t:CalendarItem>
+                <t:ItemId Id="ews-event-1" ChangeKey="stale-change-key"/>
+                <t:Subject>Prepare roadmap</t:Subject>
+                <t:Body BodyType="Text">Draft Q2 milestones</t:Body>
+                <t:Start>2026-03-31T09:00:00+03:00</t:Start>
+                <t:End>2026-03-31T10:00:00+03:00</t:End>
+              </t:CalendarItem>
+            </t:Items>
+          </m:RootFolder>
+        </m:FindItemResponseMessage>
+      </m:ResponseMessages>
+    </m:FindItemResponse>
+  </s:Body>
+</s:Envelope>`)
+		case strings.Contains(body, "UpdateItem") && reqNum == 2:
+			_, _ = fmt.Fprint(w, `<?xml version="1.0" encoding="utf-8"?>
+<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/">
+  <s:Body>
+    <m:UpdateItemResponse xmlns:m="http://schemas.microsoft.com/exchange/services/2006/messages">
+      <m:ResponseMessages>
+        <m:UpdateItemResponseMessage ResponseClass="Error">
+          <m:MessageText>The specified object was not found in the store.</m:MessageText>
+          <m:ResponseCode>ErrorItemNotFound</m:ResponseCode>
+        </m:UpdateItemResponseMessage>
+      </m:ResponseMessages>
+    </m:UpdateItemResponse>
+  </s:Body>
+</s:Envelope>`)
+		case strings.Contains(body, "GetItem"):
+			_, _ = fmt.Fprint(w, `<?xml version="1.0" encoding="utf-8"?>
+<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/">
+  <s:Body>
+    <m:GetItemResponse xmlns:m="http://schemas.microsoft.com/exchange/services/2006/messages">
+      <m:ResponseMessages>
+        <m:GetItemResponseMessage ResponseClass="Success">
+          <m:Items>
+            <t:CalendarItem xmlns:t="http://schemas.microsoft.com/exchange/services/2006/types">
+              <t:ItemId Id="ews-event-1" ChangeKey="fresh-change-key"/>
+            </t:CalendarItem>
+          </m:Items>
+        </m:GetItemResponseMessage>
+      </m:ResponseMessages>
+    </m:GetItemResponse>
+  </s:Body>
+</s:Envelope>`)
+		case strings.Contains(body, "UpdateItem") && reqNum == 4:
+			if !strings.Contains(body, `ChangeKey="fresh-change-key"`) {
+				t.Fatalf("expected retried update to use refreshed change key, got %q", body)
+			}
+			_, _ = fmt.Fprint(w, `<?xml version="1.0" encoding="utf-8"?>
+<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/">
+  <s:Body>
+    <m:UpdateItemResponse xmlns:m="http://schemas.microsoft.com/exchange/services/2006/messages">
+      <m:ResponseMessages>
+        <m:UpdateItemResponseMessage ResponseClass="Success">
+          <m:Items>
+            <t:CalendarItem xmlns:t="http://schemas.microsoft.com/exchange/services/2006/types">
+              <t:ItemId Id="ews-event-1" ChangeKey="change-key-2"/>
+            </t:CalendarItem>
+          </m:Items>
+        </m:UpdateItemResponseMessage>
+      </m:ResponseMessages>
+    </m:UpdateItemResponse>
+  </s:Body>
+</s:Envelope>`)
+		default:
+			t.Fatalf("unexpected EWS request %q at sequence %d", body, reqNum)
+		}
+	}))
+	defer ewsServer.Close()
+
+	output := runSyncOnce(t, root, syncOnceEnv{
+		sqlitePath:          sqlitePath,
+		tickTickBaseURL:     tickTickServer.URL,
+		tickTickAccessToken: "token-123",
+		ewsBaseURL:          ewsServer.URL,
+		ewsUsername:         "user",
+		ewsPassword:         "password",
+		ewsDomain:           "DOMAIN",
+		ewsMailbox:          "user@example.com",
+	})
+
+	if !strings.Contains(output, "deduplicated=1") {
+		t.Fatalf("expected refreshed relink run to report one deduplicated event, got %q", output)
+	}
+
+	mu.Lock()
+	defer mu.Unlock()
+	if len(requests) != 4 {
+		t.Fatalf("expected FindItem -> UpdateItem -> GetItem -> UpdateItem sequence, got %d requests", len(requests))
 	}
 }
 
@@ -497,6 +916,19 @@ func ioReadAll(body io.ReadCloser) ([]byte, error) {
 	return io.ReadAll(body)
 }
 
+func seedExistingMapping(t *testing.T, sqlitePath string, mapping domainsync.Mapping) {
+	t.Helper()
+
+	store, err := storeadapter.NewSQLiteMappingStore(sqlitePath)
+	if err != nil {
+		t.Fatalf("expected sqlite store to be created, got %v", err)
+	}
+
+	if err := store.SaveMapping(context.Background(), mapping); err != nil {
+		t.Fatalf("expected mapping seed to succeed, got %v", err)
+	}
+}
+
 func updatedProjectDataJSON() string {
 	return `{
   "project": {
@@ -525,4 +957,21 @@ func emptyProjectDataJSON() string {
   },
   "tasks": []
 }`
+}
+
+func emptyFindItemResponseXML() string {
+	return `<?xml version="1.0" encoding="utf-8"?>
+<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/">
+  <s:Body>
+    <m:FindItemResponse xmlns:m="http://schemas.microsoft.com/exchange/services/2006/messages">
+      <m:ResponseMessages>
+        <m:FindItemResponseMessage ResponseClass="Success">
+          <m:RootFolder TotalItemsInView="0" IncludesLastItemInRange="true">
+            <t:Items xmlns:t="http://schemas.microsoft.com/exchange/services/2006/types"></t:Items>
+          </m:RootFolder>
+        </m:FindItemResponseMessage>
+      </m:ResponseMessages>
+    </m:FindItemResponse>
+  </s:Body>
+</s:Envelope>`
 }

@@ -19,8 +19,10 @@ func LogWorkerCycleCompleted(ctx context.Context, logger *slog.Logger, result in
 		"duration_ms", duration.Milliseconds(),
 		"created", len(result.Created),
 		"updated", len(result.Updated),
+		"deduplicated", len(result.Deduplicated),
 		"deleted", len(result.Deleted),
 		"skipped", len(result.Skipped),
+		"ambiguous", len(result.Ambiguous),
 		"total_runs", snapshot.Runs,
 		"failed_runs", snapshot.FailedRuns,
 	)

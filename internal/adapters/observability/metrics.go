@@ -11,8 +11,10 @@ type Snapshot struct {
 	FailedRuns int
 	Created    int
 	Updated    int
+	Deduplicated int
 	Deleted    int
 	Skipped    int
+	Ambiguous  int
 	LastError  string
 }
 
@@ -32,8 +34,10 @@ func (m *Metrics) RecordSuccess(result inbound.SyncOnceResult) {
 	m.snapshot.Runs++
 	m.snapshot.Created += len(result.Created)
 	m.snapshot.Updated += len(result.Updated)
+	m.snapshot.Deduplicated += len(result.Deduplicated)
 	m.snapshot.Deleted += len(result.Deleted)
 	m.snapshot.Skipped += len(result.Skipped)
+	m.snapshot.Ambiguous += len(result.Ambiguous)
 	m.snapshot.LastError = ""
 }
 

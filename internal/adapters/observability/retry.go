@@ -27,6 +27,16 @@ type RetryingCalendarEventUpserter struct {
 	config RetryConfig
 }
 
+type RetryingCalendarEventCandidateFinder struct {
+	next   ewsport.CalendarEventCandidateFinder
+	config RetryConfig
+}
+
+type RetryingCalendarEventRefResolver struct {
+	next   ewsport.CalendarEventRefResolver
+	config RetryConfig
+}
+
 type RetryingCalendarEventCanceler struct {
 	next   ewsport.CalendarEventCanceler
 	config RetryConfig
@@ -38,6 +48,14 @@ func NewRetryingPlannedTaskLoader(next ticktickport.PlannedTaskLoader, cfg Retry
 
 func NewRetryingCalendarEventUpserter(next ewsport.CalendarEventUpserter, cfg RetryConfig) *RetryingCalendarEventUpserter {
 	return &RetryingCalendarEventUpserter{next: next, config: normalizeRetryConfig(cfg)}
+}
+
+func NewRetryingCalendarEventCandidateFinder(next ewsport.CalendarEventCandidateFinder, cfg RetryConfig) *RetryingCalendarEventCandidateFinder {
+	return &RetryingCalendarEventCandidateFinder{next: next, config: normalizeRetryConfig(cfg)}
+}
+
+func NewRetryingCalendarEventRefResolver(next ewsport.CalendarEventRefResolver, cfg RetryConfig) *RetryingCalendarEventRefResolver {
+	return &RetryingCalendarEventRefResolver{next: next, config: normalizeRetryConfig(cfg)}
 }
 
 func NewRetryingCalendarEventCanceler(next ewsport.CalendarEventCanceler, cfg RetryConfig) *RetryingCalendarEventCanceler {
@@ -68,6 +86,36 @@ func (r *RetryingCalendarEventUpserter) UpsertCalendarEvent(ctx context.Context,
 		return nil
 	})
 	return ref, err
+}
+
+func (r *RetryingCalendarEventCandidateFinder) FindCalendarEventCandidates(ctx context.Context, windowStart time.Time, windowEnd time.Time) ([]domainsync.CalendarEventCandidate, error) {
+	var candidates []domainsync.CalendarEventCandidate
+	err := retry(ctx, r.config, "ews_find_calendar_event_candidates", func() error {
+		found, err := r.next.FindCalendarEventCandidates(ctx, windowStart, windowEnd)
+		if err != nil {
+			return err
+		}
+		candidates = found
+		return nil
+	})
+	return candidates, err
+}
+
+func (r *RetryingCalendarEventRefResolver) ResolveCalendarEventRef(ctx context.Context, eventID string) (domainsync.CalendarEventRef, bool, error) {
+	var (
+		ref   domainsync.CalendarEventRef
+		found bool
+	)
+	err := retry(ctx, r.config, "ews_resolve_calendar_event_ref", func() error {
+		resolved, exists, err := r.next.ResolveCalendarEventRef(ctx, eventID)
+		if err != nil {
+			return err
+		}
+		ref = resolved
+		found = exists
+		return nil
+	})
+	return ref, found, err
 }
 
 func (r *RetryingCalendarEventCanceler) CancelCalendarEvent(ctx context.Context, event domainsync.CalendarEventRef) error {

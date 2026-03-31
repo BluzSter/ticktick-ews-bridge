@@ -63,7 +63,9 @@ func (s *Service) SyncOnce(ctx context.Context) (inbound.SyncOnceResult, error) 
 
 		result.Created = append(result.Created, reconcileResult.Created...)
 		result.Updated = append(result.Updated, reconcileResult.Updated...)
+		result.Deduplicated = append(result.Deduplicated, reconcileResult.Deduplicated...)
 		result.Skipped = append(result.Skipped, reconcileResult.Skipped...)
+		result.Ambiguous = append(result.Ambiguous, reconcileResult.Ambiguous...)
 	}
 
 	if s.cleaner == nil {

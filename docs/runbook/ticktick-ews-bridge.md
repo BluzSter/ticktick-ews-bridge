@@ -11,6 +11,8 @@ Direction:
 Behavior:
 - new scheduled TickTick task -> create EWS calendar event
 - changed title, description, start, or due time -> update the same EWS event
+- scheduled task without an active mapping and one strong Exchange candidate -> relink and update that existing EWS event
+- scheduled task without an active mapping and multiple strong Exchange candidates -> report `ambiguous` and skip mutation for that task
 - removed or unscheduled TickTick task -> delete the mapped EWS event
 - repeated unchanged sync -> skip without duplicates
 
@@ -47,7 +49,7 @@ Read-only dry-run:
 Bridge mode:
 - configure both TickTick and EWS variables
 - run `bridge sync once`
-- verify created, updated, deleted, and skipped summary lines
+- verify created, updated, deduplicated, deleted, skipped, and ambiguous summary lines
 
 Worker mode:
 - run `bridge worker`
@@ -69,12 +71,12 @@ go run ./cmd/bridge sync once
 Expected dry-run output:
 - `sync completed`
 - one line per scheduled TickTick task
-- `summary created=0 updated=0 deleted=0 skipped=0`
+- `summary created=0 updated=0 deduplicated=0 deleted=0 skipped=0 ambiguous=0`
 
 Expected bridge-mode output:
 - `sync completed`
 - task lines
-- created, updated, or deleted event lines
+- created, updated, deduplicated, deleted, or ambiguous event lines
 - summary line with non-zero counters as appropriate
 
 ## Docker Deployment
@@ -148,7 +150,7 @@ journalctl -u ticktick-ews-bridge.service -f
 1. Run `healthcheck`.
 2. Run `sync once` in dry-run mode and confirm scheduled tasks are visible.
 3. Enable EWS variables and run `sync once` again.
-4. Confirm one expected event appears in the target Exchange calendar.
+4. Confirm one expected event appears in the target Exchange calendar, or the summary reports `deduplicated=1` if the meeting already existed.
 5. Run `sync once` a second time and confirm no duplicate event is created.
 6. Change the TickTick task title or time and rerun `sync once`.
 7. Confirm the same EWS event is updated.
@@ -176,8 +178,13 @@ SQLite lock errors:
 
 Unexpected duplicate events:
 - check whether the SQLite database was deleted or replaced
-- if the mapping store was lost, manual cleanup in Exchange may be required before rerunning
-- bootstrap dedup against pre-existing Exchange events is still planned work, not current behavior
+- check whether the pre-existing Exchange meeting still matches TickTick strongly enough on `title + start + due` or `title + start + description`
+- if the meeting was edited manually so that no strong match exists, manual cleanup or manual alignment may still be required before rerunning
+
+Ambiguous relink result:
+- inspect the printed `ambiguous task_id=...` line and the final `ambiguous=<n>` summary counter
+- locate the competing meetings in Exchange and keep only the correct one, or edit them so that only one strong candidate remains
+- rerun `sync once` after the conflict is resolved
 
 ## Troubleshooting
 

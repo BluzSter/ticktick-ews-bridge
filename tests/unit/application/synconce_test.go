@@ -54,6 +54,38 @@ func TestSyncOnceOrchestratesFindReconcileAndCleanup(t *testing.T) {
 	}
 }
 
+func TestSyncOnceAggregatesDeduplicatedAndAmbiguousResults(t *testing.T) {
+	t.Parallel()
+
+	tasks := []domainsync.PlannedTask{
+		{ID: "task-1", Title: "One"},
+		{ID: "task-2", Title: "Two"},
+	}
+
+	lock := &syncLockStub{}
+	finder := &plannedTaskFinderStub{tasks: tasks}
+	reconciler := &plannedTaskReconcilerStub{
+		results: []inbound.SyncOnceResult{
+			{Deduplicated: []domainsync.Mapping{{TickTickTaskID: "task-1", EWSEventID: "event-1"}}},
+			{Ambiguous: []domainsync.PlannedTask{{ID: "task-2", Title: "Two"}}},
+		},
+	}
+
+	service := synconce.NewService(lock, finder, reconciler, nil)
+	result, err := service.SyncOnce(context.Background())
+	if err != nil {
+		t.Fatalf("expected sync once to succeed, got %v", err)
+	}
+
+	if len(result.Deduplicated) != 1 || result.Deduplicated[0].EWSEventID != "event-1" {
+		t.Fatalf("expected deduplicated results to be aggregated, got %+v", result)
+	}
+
+	if len(result.Ambiguous) != 1 || result.Ambiguous[0].ID != "task-2" {
+		t.Fatalf("expected ambiguous results to be aggregated, got %+v", result)
+	}
+}
+
 type syncLockStub struct {
 	acquired bool
 	released bool

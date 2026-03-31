@@ -283,6 +283,117 @@ func TestUpsertCalendarEventReturnsEWSErrorDetails(t *testing.T) {
 	}
 }
 
+func TestUpsertCalendarEventRefreshesEventRefAfterItemNotFound(t *testing.T) {
+	t.Parallel()
+
+	var requests []string
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		bodyBytes, err := io.ReadAll(r.Body)
+		if err != nil {
+			t.Fatalf("expected request body to be readable, got %v", err)
+		}
+		body := string(bodyBytes)
+		requests = append(requests, body)
+
+		w.Header().Set("Content-Type", "text/xml; charset=utf-8")
+		switch {
+		case strings.Contains(body, "UpdateItem") && len(requests) == 1:
+			_, _ = w.Write([]byte(`<?xml version="1.0" encoding="utf-8"?>
+<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/">
+  <s:Body>
+    <m:UpdateItemResponse xmlns:m="http://schemas.microsoft.com/exchange/services/2006/messages">
+      <m:ResponseMessages>
+        <m:UpdateItemResponseMessage ResponseClass="Error">
+          <m:MessageText>The specified object was not found in the store.</m:MessageText>
+          <m:ResponseCode>ErrorItemNotFound</m:ResponseCode>
+        </m:UpdateItemResponseMessage>
+      </m:ResponseMessages>
+    </m:UpdateItemResponse>
+  </s:Body>
+</s:Envelope>`))
+		case strings.Contains(body, "GetItem"):
+			_, _ = w.Write([]byte(`<?xml version="1.0" encoding="utf-8"?>
+<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/">
+  <s:Body>
+    <m:GetItemResponse xmlns:m="http://schemas.microsoft.com/exchange/services/2006/messages">
+      <m:ResponseMessages>
+        <m:GetItemResponseMessage ResponseClass="Success">
+          <m:Items>
+            <t:CalendarItem xmlns:t="http://schemas.microsoft.com/exchange/services/2006/types">
+              <t:ItemId Id="ews-event-1" ChangeKey="fresh-change-key"/>
+            </t:CalendarItem>
+          </m:Items>
+        </m:GetItemResponseMessage>
+      </m:ResponseMessages>
+    </m:GetItemResponse>
+  </s:Body>
+</s:Envelope>`))
+		case strings.Contains(body, "UpdateItem") && len(requests) == 3:
+			_, _ = w.Write([]byte(`<?xml version="1.0" encoding="utf-8"?>
+<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/">
+  <s:Body>
+    <m:UpdateItemResponse xmlns:m="http://schemas.microsoft.com/exchange/services/2006/messages">
+      <m:ResponseMessages>
+        <m:UpdateItemResponseMessage ResponseClass="Success">
+          <m:Items>
+            <t:CalendarItem xmlns:t="http://schemas.microsoft.com/exchange/services/2006/types">
+              <t:ItemId Id="ews-event-1" ChangeKey="change-key-2"/>
+            </t:CalendarItem>
+          </m:Items>
+        </m:UpdateItemResponseMessage>
+      </m:ResponseMessages>
+    </m:UpdateItemResponse>
+  </s:Body>
+</s:Envelope>`))
+		default:
+			t.Fatalf("unexpected request sequence body=%q requests=%d", body, len(requests))
+		}
+	}))
+	defer server.Close()
+
+	client, err := ewsadapter.NewClient(ewsadapter.Config{
+		BaseURL:  server.URL,
+		Username: "user",
+		Password: "password",
+		Mailbox:  "user@example.com",
+	})
+	if err != nil {
+		t.Fatalf("expected EWS client to be created, got %v", err)
+	}
+
+	task := domainsync.PlannedTask{
+		ID:      "ticktick-1",
+		Title:   "Prepare roadmap",
+		StartAt: time.Date(2026, 3, 31, 9, 0, 0, 0, time.FixedZone("MSK", 3*60*60)),
+		DueAt:   time.Date(2026, 3, 31, 10, 0, 0, 0, time.FixedZone("MSK", 3*60*60)),
+	}
+
+	ref, err := client.UpsertCalendarEvent(context.Background(), task, &domainsync.CalendarEventRef{
+		EventID:   "ews-event-1",
+		ChangeKey: "stale-change-key",
+	})
+	if err != nil {
+		t.Fatalf("expected EWS update to refresh event ref and succeed, got %v", err)
+	}
+
+	if ref.EventID != "ews-event-1" || ref.ChangeKey != "change-key-2" {
+		t.Fatalf("expected refreshed update result, got %+v", ref)
+	}
+
+	if len(requests) != 3 {
+		t.Fatalf("expected UpdateItem -> GetItem -> UpdateItem sequence, got %d requests", len(requests))
+	}
+
+	if !strings.Contains(requests[1], "GetItem") {
+		t.Fatalf("expected second request to be GetItem, got %q", requests[1])
+	}
+
+	if !strings.Contains(requests[2], `ChangeKey="fresh-change-key"`) {
+		t.Fatalf("expected retried update to use refreshed change key, got %q", requests[2])
+	}
+}
+
 func TestCancelCalendarEventDeletesExistingItem(t *testing.T) {
 	t.Parallel()
 

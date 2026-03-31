@@ -1,43 +1,36 @@
-# Phase 4 Task 2 Spec: Bootstrap Ambiguity Handling And Operator Visibility
+# Phase 4 Task 2 Spec: Fallback, Ambiguity, And Shared Outcome Visibility
 
 **Phase:** 4
 **Task:** 2
-**Status:** Proposed
+**Status:** Implemented
 
-## Problem
+## Goal
 
-After bootstrap exact-title lookup exists, the bridge still needs deterministic behavior for non-happy-path results:
+Finish the relink flow with safe fallback behavior and shared visibility for `deduplicated` and `ambiguous` outcomes across CLI and worker mode.
 
-- zero matches should keep the existing create behavior
-- more than one match must not silently relink or create a duplicate
-- operators need visible output that explains what happened during bootstrap mode
+## Delivered Behavior
 
-## Decision
+- `0 strong matches` falls back to the normal create path
+- `1 strong match` uses the relink-and-update path and records the result as `deduplicated`
+- `>1 strong matches` records the task as `ambiguous`, skips create and update for that task, and continues the sync cycle
+- `SyncOnceResult`, CLI summary, worker logs, and worker metrics all expose `deduplicated` and `ambiguous`
+- README and runbook describe partial-state relink behavior and operator handling for ambiguous matches
 
-Extend the bootstrap flow with explicit ambiguity handling:
+## Main Files
 
-- `0 matches` falls back to the current create path
-- `1 match` uses the relink path from task 1
-- `>1 matches` marks the task as ambiguous, skips create/update for that task, and continues the cycle
+- `internal/application/ports/inbound/sync_runner.go`
+- `internal/application/usecase/synconce/service.go`
+- `internal/application/usecase/reconcileplannedtask/service.go`
+- `internal/adapters/observability/logger.go`
+- `internal/adapters/observability/metrics.go`
+- `internal/bootstrap/bootstrap.go`
+- `README.md`
+- `docs/runbook/ticktick-ews-bridge.md`
+- `tests/unit/application/synconce_test.go`
+- `tests/component/worker_healthcheck_test.go`
 
-The CLI summary should expose `ambiguous` alongside the existing counters, and the runbook should document how operators resolve the situation.
+## Acceptance
 
-## Scope
-
-- unit and component coverage for zero-match and multi-match cases
-- EWS integration coverage for multiple `ItemId` values
-- application behavior that records ambiguity without failing the whole sync cycle
-- runbook and README updates for first-run dedup semantics
-
-## Out Of Scope
-
-- automatic ambiguity resolution
-- fuzzy or field-by-field conflict scoring
-- database schema changes
-
-## Acceptance Criteria
-
-- multi-match results do not create or update EWS events
-- ambiguity remains visible in CLI output and summary counters
-- zero-match behavior still creates a new event
-- steady-state runs with non-empty SQLite state do not invoke bootstrap lookup
+- zero strong matches still create events
+- multiple strong matches never mutate EWS and remain visible to operators
+- `deduplicated` and `ambiguous` are available in CLI output, worker logs, and worker metrics

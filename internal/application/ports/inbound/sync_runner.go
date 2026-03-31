@@ -10,8 +10,10 @@ type SyncOnceResult struct {
 	PlannedTasks []domainsync.PlannedTask
 	Created      []domainsync.Mapping
 	Updated      []domainsync.Mapping
+	Deduplicated []domainsync.Mapping
 	Deleted      []domainsync.Mapping
 	Skipped      []domainsync.PlannedTask
+	Ambiguous    []domainsync.PlannedTask
 }
 
 type SyncRunner interface {

@@ -216,6 +216,20 @@ func newDefaultRunner(cfg config.Config, logger *slog.Logger) (inbound.SyncRunne
 			Logger:   logger,
 		},
 	)
+	candidateFinder := observability.NewRetryingCalendarEventCandidateFinder(
+		ewsClient,
+		observability.RetryConfig{
+			Attempts: 3,
+			Logger:   logger,
+		},
+	)
+	eventResolver := observability.NewRetryingCalendarEventRefResolver(
+		ewsClient,
+		observability.RetryConfig{
+			Attempts: 3,
+			Logger:   logger,
+		},
+	)
 	canceler := observability.NewRetryingCalendarEventCanceler(
 		ewsClient,
 		observability.RetryConfig{
@@ -223,7 +237,7 @@ func newDefaultRunner(cfg config.Config, logger *slog.Logger) (inbound.SyncRunne
 			Logger:   logger,
 		},
 	)
-	reconciler := reconcileplannedtask.NewService(mappingStore, mappingStore, upserter, nil)
+	reconciler := reconcileplannedtask.NewService(mappingStore, mappingStore, candidateFinder, eventResolver, upserter, nil)
 	cleaner := cleanupstalemappings.NewService(mappingStore, mappingStore, canceler, nil)
 
 	return runtimeadapter.NewWorkerRunner(
@@ -302,6 +316,17 @@ func writeSyncSummary(writer io.Writer, result inbound.SyncOnceResult) error {
 		}
 	}
 
+	for _, mapping := range result.Deduplicated {
+		if _, err := fmt.Fprintf(
+			writer,
+			"deduplicated task_id=%s ews_event_id=%s\n",
+			mapping.TickTickTaskID,
+			mapping.EWSEventID,
+		); err != nil {
+			return err
+		}
+	}
+
 	for _, mapping := range result.Deleted {
 		if _, err := fmt.Fprintf(
 			writer,
@@ -313,13 +338,26 @@ func writeSyncSummary(writer io.Writer, result inbound.SyncOnceResult) error {
 		}
 	}
 
+	for _, task := range result.Ambiguous {
+		if _, err := fmt.Fprintf(
+			writer,
+			"ambiguous task_id=%s title=%s\n",
+			task.ID,
+			task.Title,
+		); err != nil {
+			return err
+		}
+	}
+
 	_, err := fmt.Fprintf(
 		writer,
-		"summary created=%d updated=%d deleted=%d skipped=%d\n",
+		"summary created=%d updated=%d deduplicated=%d deleted=%d skipped=%d ambiguous=%d\n",
 		len(result.Created),
 		len(result.Updated),
+		len(result.Deduplicated),
 		len(result.Deleted),
 		len(result.Skipped),
+		len(result.Ambiguous),
 	)
 	return err
 }

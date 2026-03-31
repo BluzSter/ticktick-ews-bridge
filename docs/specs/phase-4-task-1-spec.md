@@ -1,38 +1,37 @@
-# Phase 4 Task 1 Spec: Bootstrap Exact-Title Relink
+# Phase 4 Task 1 Spec: Deterministic Relink For Tasks Without Active Mapping
 
 **Phase:** 4
 **Task:** 1
-**Status:** Proposed
+**Status:** Implemented
 
-## Problem
+## Goal
 
-If the bridge starts with an empty SQLite mapping store but Exchange already contains events created earlier for the same TickTick tasks, the current sync flow treats every task as new and creates duplicate EWS events.
+Relink scheduled TickTick tasks to pre-existing Exchange meetings whenever the task has no active SQLite mapping and Exchange contains exactly one strong deterministic match.
 
-## Decision
+## Delivered Behavior
 
-Add bootstrap-only deduplication for the happy path:
+- tasks without an active mapping query Exchange for candidate calendar events
+- candidate matching uses deterministic tiers:
+  - `Tier 1`: normalized `title + start + due`
+  - `Tier 2`: normalized `title + start + description`
+- when there is exactly one strong match, the bridge updates that meeting immediately and saves the returned EWS `ItemId` and `ChangeKey`
+- partially populated SQLite state relinks only the unmapped tasks and keeps active mappings on the normal checksum path
 
-- detect whether the mapping store is empty at the start of a sync cycle
-- when no mapping exists for a task and bootstrap mode is active, search EWS by exact title
-- if there is exactly one EWS match, relink the TickTick task to that event instead of creating a new one
+## Main Files
 
-Once a mapping exists, the current steady-state checksum/update/delete behavior remains unchanged.
+- `internal/domain/sync/calendar_event.go`
+- `internal/application/ports/outbound/ews/find_calendar_event_candidates.go`
+- `internal/application/usecase/reconcileplannedtask/match_existing_event.go`
+- `internal/application/usecase/reconcileplannedtask/service.go`
+- `internal/adapters/ews/find_calendar_event_candidates.go`
+- `internal/adapters/observability/retry.go`
+- `internal/bootstrap/bootstrap.go`
+- `tests/integration/ews/find_calendar_event_candidates_test.go`
+- `tests/unit/application/reconcile_planned_task_test.go`
+- `tests/component/cli_sync_once_test.go`
 
-## Scope
+## Acceptance
 
-- outbound EWS lookup capability for exact-title search
-- mapping-store capability to detect empty bootstrap state
-- application branching for the single-match relink path
-- operator-visible `deduplicated` outcome in CLI output
-
-## Out Of Scope
-
-- ambiguity handling for multi-match results
-- fuzzy matching or title normalization
-- any dedup behavior after the mapping store is no longer empty
-
-## Acceptance Criteria
-
-- with empty SQLite state and one exact EWS title match, `sync once` updates or relinks the existing event instead of creating a duplicate
-- the mapping store persists the relinked EWS event ID and change key
-- rerunning the same task after relink follows the normal mapped-task path
+- unique strong matches relink without creating duplicates
+- the same sync cycle aligns Exchange data with the TickTick payload
+- partially populated SQLite state only relinks tasks that lack active mappings
