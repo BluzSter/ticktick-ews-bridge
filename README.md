@@ -34,9 +34,15 @@ Out of scope:
 
 ```bash
 cp .env.example .env.local
+cp .env.example .env.docker.local
 ```
 
 2. Fill in the required values.
+
+- use `.env.local` for direct local `go run` commands
+- use `.env.docker.local` for Docker commands
+- set `BRIDGE_SQLITE_PATH=.data/bridge.db` in `.env.local`
+- set `BRIDGE_SQLITE_PATH=/data/bridge.db` in `.env.docker.local`
 
 Dry-run requires:
 

@@ -1,6 +1,7 @@
 .worktrees/
 .data/
 .env*
+.env.docker.local
 !.env.example
 *.db
 *.sqlite

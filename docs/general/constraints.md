@@ -10,6 +10,7 @@
 ## Runtime Constraints
 
 - `BRIDGE_SQLITE_PATH` is required in all modes.
+- Startup clears any persisted `sync_lock` rows, so one `BRIDGE_SQLITE_PATH` must belong to only one bridge instance.
 - `BRIDGE_SYNC_INTERVAL` must be greater than zero and defaults to `5m`.
 - Partial EWS configuration is invalid.
 - `BRIDGE_EWS_DOMAIN` is optional and should be supplied only when Exchange requires domain-qualified credentials.

@@ -32,6 +32,10 @@ func NewSQLiteSyncLock(path string) (*SQLiteSyncLock, error) {
 		_ = db.Close()
 		return nil, err
 	}
+	if err := lock.clearStartupLocks(); err != nil {
+		_ = db.Close()
+		return nil, err
+	}
 
 	return lock, nil
 }
@@ -70,6 +74,15 @@ CREATE TABLE IF NOT EXISTS sync_lock (
 )`)
 	if err != nil {
 		return fmt.Errorf("init sync_lock schema: %w", err)
+	}
+
+	return nil
+}
+
+func (l *SQLiteSyncLock) clearStartupLocks() error {
+	_, err := l.db.Exec(`DELETE FROM sync_lock`)
+	if err != nil {
+		return fmt.Errorf("clear startup sync locks: %w", err)
 	}
 
 	return nil

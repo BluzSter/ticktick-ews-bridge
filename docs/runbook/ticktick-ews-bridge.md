@@ -91,12 +91,16 @@ Build image:
 docker build -t ticktick-ews-bridge:local .
 ```
 
+Docker env file:
+- create `.env.docker.local` from `.env.example`
+- fill in the same required TickTick and EWS values as for local execution
+- set `BRIDGE_SQLITE_PATH=/data/bridge.db`
+
 Run one healthcheck:
 
 ```bash
 docker run --rm \
-  --env-file .env.local \
-  -e BRIDGE_SQLITE_PATH=/data/bridge.db \
+  --env-file .env.docker.local \
   ticktick-ews-bridge:local healthcheck
 ```
 
@@ -114,7 +118,7 @@ Run one sync:
 
 ```bash
 docker run --rm \
-  --env-file .env.local \
+  --env-file .env.docker.local \
   -v "$(pwd)/.data:/data" \
   ticktick-ews-bridge:local sync once
 ```
@@ -125,7 +129,7 @@ Run worker:
 docker run -d \
   --name ticktick-ews-bridge \
   --restart unless-stopped \
-  --env-file .env.local \
+  --env-file .env.docker.local \
   -v "$(pwd)/.data:/data" \
   ticktick-ews-bridge:local worker
 ```
